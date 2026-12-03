@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#102747">
+  <title>Checkout | STAR LINK DATA SOLUTION UG</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #f2f5fa;
+      color: #102747;
+    }
+    .container {
+      max-width: 480px;
+      margin: 35px auto;
+      padding: 25px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.08);
+    }
+    h1 { font-size: 23px; margin-top: 0; }
+    .subtitle { color: #64748b; line-height: 1.5; }
+    .plan {
+      background: #edf4ff;
+      border-radius: 12px;
+      padding: 18px;
+      margin: 22px 0;
+    }
+    .plan-name { font-size: 20px; font-weight: bold; }
+    .price { font-size: 27px; font-weight: bold; margin-top: 8px; }
+    label { display: block; font-weight: bold; margin: 17px 0 7px; }
+    input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 9px;
+      padding: 15px;
+      margin-top: 22px;
+      background: #087bdb;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .notice {
+      margin-top: 18px;
+      padding: 13px;
+      background: #fff7e6;
+      color: #76520b;
+      border-radius: 9px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    a { color: #087bdb; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Complete Your Order</h1>
+    <p class="subtitle">STAR LINK DATA SOLUTION UG</p>
+
+    <section class="plan">
+      <div class="plan-name" id="planName">Selected package</div>
+      <div id="planData">Data package</div>
+      <div class="price" id="planPrice">UGX 0</div>
+      <small>Monthly package price</small>
+    </section>
+
+    <form id="orderForm">
+      <label for="customerName">Your full name</label>
+      <input id="customerName" name="customerName"
+             type="text" required maxlength="80"
+             placeholder="Enter your name">
+
+      <label for="phone">MTN MoMo phone number</label>
+      <input id="phone" name="phone" type="tel"
+             required maxlength="15"
+             placeholder="e.g. 2567XXXXXXXX">
+
+      <button type="submit">Continue</button>
+    </form>
+
+    <div class="notice">
+      This page only collects your order details. It does not request
+      your Mobile Money PIN, password or OTP. Payment must be completed
+      through an authorized payment process.
+    </div>
+
+    <p><a href="/">← Back to packages</a></p>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const plan = {
+      id: params.get("plan") || "",
+      name: params.get("name") || "",
+      data: params.get("data") || "",
+      price: Number(params.get("price"))
+    };
+
+    const validIds = [
+      "basic", "standard", "premium",
+      "ultra", "business", "unlimited"
+    ];
+
+    const valid = validIds.includes(plan.id) &&
+      Number.isFinite(plan.price) && plan.price > 0 &&
+      /^[A-Z]+$/.test(plan.name) &&
+      /^[0-9]+GB$|^UNLIMITED$/i.test(plan.data);
+
+    if (valid) {
+      document.getElementById("planName").textContent = plan.name;
+      document.getElementById("planData").textContent = plan.data;
+      document.getElementById("planPrice").textContent =
+        "UGX " + plan.price.toLocaleString("en-UG");
+    } else {
+      document.getElementById("planName").textContent =
+        "Package not selected";
+      document.getElementById("planData").textContent =
+        "Please return and choose a package.";
+      document.getElementById("planPrice").textContent = "—";
+      document.getElementById("orderForm").style.display = "none";
+    }
+
+    document.getElementById("orderForm").addEventListener("submit", function(event) {
+      event.preventDefault();
+
+      const customerName =
+        document.getElementById("customerName").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+
+      if (!valid || !customerName || !phone) {
+        alert("Please check your details and selected package.");
+        return;
+      }
+
+      alert("Your order details are ready. Secure payment processing will be connected in the next stage.");
+    });
+  </script>
+</body>
+</html>
