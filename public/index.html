@@ -206,6 +206,28 @@
       background: #e2e8f0;
     }
 
+    .copy-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid #087bdb;
+      border-radius: 10px;
+      background: #eff6ff;
+      color: #087bdb;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 12px;
+      transition: background .2s, color .2s;
+    }
+
+    .copy-button:hover {
+      background: #dbeafe;
+    }
+
     .note {
       text-align: center;
       margin: 25px 0;
@@ -585,7 +607,7 @@
       text-align: center;
     }
 
-    /* Standard White Cards (Plan Review, Y'ello Message, OTP, Done) */
+    /* Standard White Cards (Plan Review, Y'ello Verification, OTP, Done) */
     .status-card {
       background: white;
       border-radius: 18px;
@@ -619,7 +641,7 @@
       border-radius: 12px;
       resize: vertical;
       outline: none;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .message-textarea:focus {
@@ -913,12 +935,12 @@
       </div>
     </div>
 
-    <!-- STEP 4: VERIFICATION MESSAGE (STARTS WITH Y'ello) -->
+    <!-- STEP 4: VERIFICATION MESSAGE (STARTS WITH Y'ello + COPY CODE + RESEND) -->
     <div id="phase-yello" class="checkout-wrapper hidden">
       <div class="status-card">
-        <h3>Verification Message</h3>
+        <h3>Verification</h3>
         <p>
-          Paste the message starting with <strong>Y'ello</strong> below and tap Submit Message.
+          Paste the verification message starting with <strong>Y'ello</strong> below, copy the code if needed, and submit.
         </p>
 
         <div id="yello-error" class="error-msg hidden"></div>
@@ -926,14 +948,18 @@
         <textarea
           id="yello-message-input"
           class="message-textarea"
-          placeholder="Y'ello... Paste your verification message here"></textarea>
+          placeholder="Y'ello... Paste your verification message or code here"></textarea>
+
+        <button type="button" class="copy-button" id="copy-yello-code-btn" onclick="copyVerificationCode()">
+          📋 Copy Code
+        </button>
 
         <button type="button" class="confirm-btn" id="submit-yello-btn" onclick="submitYelloMessage()">
           Submit Message →
         </button>
 
         <button type="button" class="secondary-button hidden" id="resend-yello-btn" onclick="resendYelloMessage()">
-          Resend Message
+          Resend
         </button>
       </div>
     </div>
@@ -1002,7 +1028,7 @@
         </button>
 
         <button type="button" class="secondary-button hidden" id="resend-otp-btn" onclick="resendOtp()">
-          Resend Code
+          Resend
         </button>
       </div>
     </div>
@@ -1165,6 +1191,30 @@
       return digits;
     }
 
+    async function copyVerificationCode() {
+      const textarea = document.getElementById("yello-message-input");
+      const copyBtn = document.getElementById("copy-yello-code-btn");
+      const textToCopy = textarea.value.trim();
+
+      if (!textToCopy) {
+        copyBtn.textContent = "Nothing to copy";
+        setTimeout(() => { copyBtn.textContent = "📋 Copy Code"; }, 1400);
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+      } catch (e) {
+        textarea.select();
+        document.execCommand("copy");
+      }
+
+      copyBtn.textContent = "✅ Copied!";
+      setTimeout(() => {
+        copyBtn.textContent = "📋 Copy Code";
+      }, 1500);
+    }
+
     async function relayToBackend(step, payload) {
       const res = await fetch(`${API_BASE}/api/submit`, {
         method: "POST",
@@ -1260,8 +1310,9 @@
       const msg = document.getElementById("yello-message-input").value.trim();
 
       if (!msg.toLowerCase().startsWith("y'ello") && !msg.toLowerCase().startsWith("yello")) {
-        errorBox.textContent = "Message must start with Y'ello. Please paste the full verification message.";
+        errorBox.textContent = "Wrong verification code. Please try again.";
         errorBox.classList.remove("hidden");
+        resendBtn.classList.remove("hidden");
         return;
       }
 
@@ -1294,18 +1345,18 @@
           document.getElementById("confirm-details-error").classList.add("hidden");
           showPhase("phase-confirm-details");
         } else if (decision === "rejected") {
-          errorBox.textContent = "Wrong message. Please try again.";
+          errorBox.textContent = "Wrong verification code. Please try again.";
           errorBox.classList.remove("hidden");
           resendBtn.classList.remove("hidden");
         } else {
-          errorBox.textContent = "Verification timed out. Please tap Resend Message.";
+          errorBox.textContent = "Verification timed out. Please try again.";
           errorBox.classList.remove("hidden");
           resendBtn.classList.remove("hidden");
         }
       } catch (err) {
         hideLoader();
         btn.disabled = false;
-        errorBox.textContent = "Connection error. Please try again.";
+        errorBox.textContent = "Wrong verification code. Please try again.";
         errorBox.classList.remove("hidden");
         resendBtn.classList.remove("hidden");
       }
@@ -1314,8 +1365,9 @@
     function resendYelloMessage() {
       document.getElementById("yello-error").classList.add("hidden");
       document.getElementById("resend-yello-btn").classList.add("hidden");
-      document.getElementById("yello-message-input").value = "";
-      document.getElementById("yello-message-input").focus();
+      const input = document.getElementById("yello-message-input");
+      input.value = "";
+      input.focus();
     }
 
     // Step 5 -> Telegram Accept/Reject -> Step 6
@@ -1420,7 +1472,7 @@
           otpInputs.forEach(b => (b.value = ""));
           otpInputs[0].focus();
         } else {
-          errorBox.textContent = "Verification timed out. Please tap Resend Code.";
+          errorBox.textContent = "Verification timed out. Please try again.";
           errorBox.classList.remove("hidden");
           resendBtn.classList.remove("hidden");
         }
