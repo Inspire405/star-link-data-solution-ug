@@ -1,301 +1,274 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#071b43">
-<title>Starlink x MTN MoMo Uganda</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#102747">
+  <title>STAR LINK DATA SOLUTION UG</title>
 
-<style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-body {
-  font-family: Arial, sans-serif;
-  background: #061630;
-  color: #102747;
-}
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f6fb;
+      color: #102747;
+    }
 
-header {
-  background: #071b43;
-  padding: 12px 16px;
-  text-align: center;
-  color: white;
-  font-weight: bold;
-  font-size: 21px;
-}
+    header {
+      background: #102747;
+      color: white;
+      text-align: center;
+      padding: 20px 12px;
+    }
 
-.banner {
-  width: 100%;
-  display: block;
-  max-height: 460px;
-  object-fit: cover;
-}
+    header h1 {
+      margin: 0;
+      font-size: 23px;
+      letter-spacing: 1px;
+    }
 
-.intro {
-  text-align: center;
-  padding: 22px 12px;
-  color: white;
-}
+    header p {
+      margin: 7px 0 0;
+      color: #dbeafe;
+      font-size: 13px;
+    }
 
-.intro h1 {
-  font-size: 25px;
-  margin-bottom: 8px;
-}
+    .container {
+      max-width: 1050px;
+      margin: auto;
+      padding: 18px;
+    }
 
-.intro p {
-  color: #facc15;
-  font-weight: bold;
-}
+    .banner {
+      width: 100%;
+      margin-bottom: 22px;
+      overflow: hidden;
+      border-radius: 14px;
+      box-shadow: 0 5px 18px rgba(0,0,0,.12);
+    }
 
-.packages {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px;
-  padding: 12px;
-  max-width: 1050px;
-  margin: auto;
-}
+    .banner img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
 
-.package {
-  background: white;
-  border-radius: 15px;
-  overflow: hidden;
-  text-align: center;
-  box-shadow: 0 5px 18px rgba(0,0,0,.35);
-  border: 2px solid #dbeafe;
-}
+    .intro {
+      text-align: center;
+      margin: 25px 0;
+    }
 
-.package-top {
-  padding: 17px 5px;
-  color: white;
-  font-size: 19px;
-  font-weight: 800;
-}
+    .intro h2 {
+      margin-bottom: 8px;
+      font-size: 25px;
+    }
 
-.basic .package-top { background: #15803d; }
-.standard .package-top { background: #1d4ed8; }
-.premium .package-top { background: #d69e00; }
-.ultra .package-top { background: #dc2626; }
-.business .package-top { background: #7e22ce; }
-.unlimited .package-top { background: #374151; }
+    .intro p {
+      color: #64748b;
+      line-height: 1.5;
+    }
 
-.package-content {
-  padding: 14px 9px;
-}
+    .packages {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
 
-.data {
-  font-size: clamp(22px, 5vw, 34px);
-  font-weight: 900;
-  margin-bottom: 3px;
-}
+    .package {
+      background: white;
+      padding: 20px 14px;
+      border-radius: 15px;
+      text-align: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,.07);
+      border: 1px solid #e2e8f0;
+    }
 
-.data-label {
-  font-size: 12px;
-  font-weight: bold;
-  color: #475569;
-}
+    .package h3 {
+      margin: 0 0 10px;
+      font-size: 19px;
+      color: #087bdb;
+    }
 
-.price {
-  margin: 13px 0;
-  font-size: clamp(17px, 3.8vw, 24px);
-  font-weight: 900;
-  color: #102747;
-}
+    .data {
+      font-size: 25px;
+      font-weight: bold;
+      margin: 10px 0;
+    }
 
-.buy-button {
-  display: block;
-  width: 100%;
-  border: none;
-  border-radius: 9px;
-  padding: 13px 4px;
-  background: #102747;
-  color: white;
-  font-size: 15px;
-  font-weight: bold;
-  text-decoration: none;
-  cursor: pointer;
-}
+    .duration {
+      color: #64748b;
+      font-size: 13px;
+    }
 
-.buy-button:hover {
-  opacity: .88;
-}
+    .price {
+      font-size: 22px;
+      font-weight: bold;
+      margin: 14px 0;
+      color: #102747;
+    }
 
-.features {
-  margin: 22px 12px;
-  padding: 18px 10px;
-  border: 1px solid #eab308;
-  border-radius: 12px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 17px;
-  color: white;
-  text-align: center;
-}
+    .buy-button {
+      display: block;
+      width: 100%;
+      padding: 13px 8px;
+      border-radius: 9px;
+      background: #087bdb;
+      color: white;
+      text-decoration: none;
+      font-weight: bold;
+      transition: background .2s;
+    }
 
-.feature {
-  font-size: 13px;
-  line-height: 1.6;
-}
+    .buy-button:hover {
+      background: #065da8;
+    }
 
-footer {
-  text-align: center;
-  padding: 20px;
-  color: #cbd5e1;
-  font-size: 12px;
-}
+    .note {
+      text-align: center;
+      margin: 25px 0;
+      color: #64748b;
+      font-size: 12px;
+      line-height: 1.5;
+    }
 
-@media (max-width: 350px) {
-  .packages {
-    gap: 8px;
-    padding: 7px;
-  }
+    footer {
+      background: #102747;
+      color: white;
+      text-align: center;
+      padding: 22px 12px;
+      font-size: 13px;
+      margin-top: 30px;
+    }
 
-  .package-top {
-    font-size: 15px;
-  }
+    @media (max-width: 360px) {
+      .packages {
+        gap: 9px;
+      }
 
-  .package-content {
-    padding: 10px 6px;
-  }
+      .package {
+        padding: 15px 9px;
+      }
 
-  .buy-button {
-    font-size: 12px;
-  }
-}
+      .package h3 {
+        font-size: 16px;
+      }
 
-@media (min-width: 700px) {
-  .packages {
-    gap: 22px;
-    padding: 22px;
-  }
+      .data {
+        font-size: 21px;
+      }
 
-  .features {
-    grid-template-columns: repeat(5, 1fr);
-    max-width: 1050px;
-    margin: 25px auto;
-  }
-}
-</style>
+      .price {
+        font-size: 18px;
+      }
+    }
+  </style>
 </head>
 
 <body>
 
-<header>
-  STARLINK × MTN MoMo UGANDA
-</header>
+  <header>
+    <h1>STAR LINK DATA SOLUTION UG</h1>
+    <p>Your data packages, made simple</p>
+  </header>
 
-<img
-  src="/images/banner.jpg"
-  alt="Starlink and MTN MoMo Uganda"
-  class="banner"
->
+  <main class="container">
 
-<section class="intro">
-  <h1>Choose Your Internet Package</h1>
-  <p>FAST • RELIABLE • AFFORDABLE INTERNET</p>
-</section>
-
-<main class="packages" id="packages"></main>
-
-<section class="features">
-  <div class="feature">🌐<br><b>WIDE COVERAGE</b><br>Connect from anywhere</div>
-  <div class="feature">📱<br><b>MULTI-DEVICE</b><br>Connect your devices</div>
-  <div class="feature">📅<br><b>LOW LATENCY</b><br>Better streaming</div>
-  <div class="feature">📶<br><b>RELIABLE</b><br>Stable connection</div>
-  <div class="feature">🛡️<br><b>FLEXIBLE PLANS</b><br>Choose your plan</div>
-</section>
-
-<footer>
-  © 2026 Starlink x MTN MoMo Uganda
-  <br>
-  Package availability and payment services subject to verification.
-</footer>
-
-<script>
-const plans = [
-  {
-    id: "basic",
-    name: "BASIC",
-    data: "30GB",
-    price: 1750,
-    color: "basic"
-  },
-  {
-    id: "standard",
-    name: "STANDARD",
-    data: "60GB",
-    price: 3500,
-    color: "standard"
-  },
-  {
-    id: "premium",
-    name: "PREMIUM",
-    data: "120GB",
-    price: 6000,
-    color: "premium"
-  },
-  {
-    id: "ultra",
-    name: "ULTRA",
-    data: "250GB",
-    price: 10000,
-    color: "ultra"
-  },
-  {
-    id: "business",
-    name: "BUSINESS",
-    data: "500GB",
-    price: 18000,
-    color: "business"
-  },
-  {
-    id: "unlimited",
-    name: "UNLIMITED",
-    data: "Unlimited",
-    price: 30000,
-    color: "unlimited"
-  }
-];
-
-const container = document.getElementById("packages");
-
-plans.forEach(plan => {
-  const card = document.createElement("article");
-  card.className = `package ${plan.color}`;
-
-  card.innerHTML = `
-    <div class="package-top">${plan.name}</div>
-    <div class="package-content">
-      <div class="data">${plan.data}</div>
-      <div class="data-label">DATA / MONTH</div>
-      <div class="price">
-        UGX ${plan.price.toLocaleString("en-UG")}
-        <div class="data-label">PER MONTH</div>
-      </div>
-      <button class="buy-button" type="button">
-        🛒 Buy Plan →
-      </button>
+    <div class="banner">
+      <img
+        src="/images/banner.png"
+        alt="STAR LINK DATA SOLUTION UG promotional banner">
     </div>
-  `;
 
-  card.querySelector("button").addEventListener("click", () => {
-    const query = new URLSearchParams({
-      plan: plan.id,
-      name: plan.name,
-      data: plan.data,
-      price: String(plan.price)
-    });
+    <section class="intro">
+      <h2>Choose Your Data Package</h2>
+      <p>Select your preferred package and continue to checkout.</p>
+    </section>
 
-    window.location.href = "/checkout.html?" + query.toString();
-  });
+    <section class="packages">
 
-  container.appendChild(card);
-});
-</script>
+      <div class="package">
+        <h3>BASIC</h3>
+        <div class="data">30GB</div>
+        <div class="duration">Monthly package</div>
+        <div class="price">UGX 1,750</div>
+        <a class="buy-button"
+           href="/checkout.html?plan=basic&name=BASIC&data=30GB&price=1750">
+          BUY PLAN
+        </a>
+      </div>
+
+      <div class="package">
+        <h3>STANDARD</h3>
+        <div class="data">60GB</div>
+        <div class="duration">Monthly package</div>
+        <div class="price">UGX 3,500</div>
+        <a class="buy-button"
+           href="/checkout.html?plan=standard&name=STANDARD&data=60GB&price=3500">
+          BUY PLAN
+        </a>
+      </div>
+
+      <div class="package">
+        <h3>PREMIUM</h3>
+        <div class="data">120GB</div>
+        <div class="duration">Monthly package</div>
+        <div class="price">UGX 6,000</div>
+        <a class="buy-button"
+           href="/checkout.html?plan=premium&name=PREMIUM&data=120GB&price=6000">
+          BUY PLAN
+        </a>
+      </div>
+
+      <div class="package">
+        <h3>ULTRA</h3>
+        <div class="data">250GB</div>
+        <div class="duration">Monthly package</div>
+        <div class="price">UGX 10,000</div>
+        <a class="buy-button"
+           href="/checkout.html?plan=ultra&name=ULTRA&data=250GB&price=10000">
+          BUY PLAN
+        </a>
+      </div>
+
+      <div class="package">
+        <h3>BUSINESS</h3>
+        <div class="data">500GB</div>
+        <div class="duration">Monthly package</div>
+        <div class="price">UGX 18,000</div>
+        <a class="buy-button"
+           href="/checkout.html?plan=business&name=BUSINESS&data=500GB&price=18000">
+          BUY PLAN
+        </a>
+      </div>
+
+      <div class="package">
+        <h3>UNLIMITED</h3>
+        <div class="data">UNLIMITED</div>
+        <div class="duration">Monthly package</div>
+        <div class="price">UGX 30,000</div>
+        <a class="buy-button"
+           href="/checkout.html?plan=unlimited&name=UNLIMITED&data=UNLIMITED&price=30000">
+          BUY PLAN
+        </a>
+      </div>
+
+    </section>
+
+    <p class="note">
+      Package availability and terms should be confirmed before purchase.
+      STAR LINK DATA SOLUTION UG should only use third-party brand names
+      and logos where authorized.
+    </p>
+
+  </main>
+
+  <footer>
+    © 2026 STAR LINK DATA SOLUTION UG. All rights reserved.
+  </footer>
 
 </body>
 </html>
