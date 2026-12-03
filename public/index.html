@@ -48,6 +48,59 @@
       flex: 1;
     }
 
+    .hidden {
+      display: none !important;
+    }
+
+    /* Rotating Spinner Overlay ("Please wait...") */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 39, 71, 0.72);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+
+    .loading-box {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 28px 32px;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.25);
+      border: 2px solid #ffcb05;
+      min-width: 230px;
+    }
+
+    .spinner {
+      width: 46px;
+      height: 46px;
+      border: 5px solid #e2e8f0;
+      border-top-color: #087bdb;
+      border-right-color: #ffcb05;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      animation: spin 0.85s linear infinite;
+    }
+
+    .loading-text {
+      font-size: 17px;
+      font-weight: 800;
+      color: #102747;
+      margin: 0;
+      letter-spacing: 0.3px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Phase 1: Packages */
     .banner {
       width: 100%;
       margin-bottom: 22px;
@@ -120,17 +173,37 @@
       display: block;
       width: 100%;
       padding: 13px 8px;
+      border: none;
       border-radius: 9px;
       background: #087bdb;
       color: white;
-      text-decoration: none;
       font-size: 15px;
       font-weight: bold;
+      cursor: pointer;
       transition: background .2s;
     }
 
     .buy-button:hover {
       background: #065da8;
+    }
+
+    .secondary-button {
+      display: block;
+      width: 100%;
+      padding: 12px 8px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      background: #f8fafc;
+      color: #102747;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: background .2s;
+    }
+
+    .secondary-button:hover {
+      background: #e2e8f0;
     }
 
     .note {
@@ -141,140 +214,326 @@
       line-height: 1.5;
     }
 
-    footer {
-      background: #102747;
-      color: white;
+    /* Shared Card Wrapper */
+    .checkout-wrapper {
+      max-width: 440px;
+      margin: 10px auto 24px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      color: #102747;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      padding: 6px 2px;
+      margin-bottom: 12px;
+    }
+
+    .selected-bar {
+      background: white;
+      border: 1px solid #dbeafe;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(16, 39, 71, 0.05);
+    }
+
+    .selected-bar .pkg-label {
+      font-size: 12px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .selected-bar .pkg-name {
+      font-size: 16px;
+      font-weight: bold;
+      color: #102747;
+      margin-top: 2px;
+    }
+
+    .selected-bar .pkg-price {
+      font-size: 18px;
+      font-weight: bold;
+      color: #087bdb;
+    }
+
+    /* MTN MoMo Card */
+    .momo-card {
+      background: #ffffff;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(10, 29, 68, 0.14);
+      border: 3px solid #ffcb05;
+    }
+
+    .momo-top {
+      background: #ffcb05;
+      padding: 16px 18px 26px;
+      position: relative;
+    }
+
+    .momo-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .momo-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mtn-oval {
+      border: 2.5px solid #002b5c;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-weight: 900;
+      font-size: 16px;
+      color: #002b5c;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-divider {
+      width: 1.5px;
+      height: 28px;
+      background: #002b5c;
+    }
+
+    .momo-logo-text {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 22px;
+      font-weight: 900;
+      color: #002b5c;
+    }
+
+    .momo-badge-icon {
+      width: 24px;
+      height: 28px;
+      background: #003a7a;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffcb05;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .momo-tagline {
+      text-align: right;
+      font-size: 12px;
+      font-weight: 800;
+      font-style: italic;
+      color: #002b5c;
+      line-height: 1.25;
+    }
+
+    .momo-wave {
+      height: 18px;
+      background: #003a7a;
+      margin-top: -12px;
+      border-top-left-radius: 50% 14px;
+      border-top-right-radius: 50% 14px;
+    }
+
+    .momo-body {
+      background: #ffffff;
+      margin-top: -8px;
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 20px 18px 18px;
+    }
+
+    .momo-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .shield-icon {
+      width: 34px;
+      height: 38px;
+      background: #003a7a;
+      color: #ffffff;
+      border-radius: 8px 8px 18px 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .momo-title-row h3 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 900;
+      color: #002b5c;
+    }
+
+    .momo-subtitle {
       text-align: center;
-      padding: 22px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0a2540;
+      margin: 0 0 18px;
+    }
+
+    .field-box {
+      border: 2px solid #2563eb;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+    }
+
+    .field-box.pin-box-group {
+      border-color: #93c5fd;
+    }
+
+    .field-box.readonly-box {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    .field-icon {
+      font-size: 20px;
+      color: #002b5c;
+      flex-shrink: 0;
+    }
+
+    .field-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .field-label {
+      display: block;
       font-size: 13px;
-      margin-top: 30px;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 4px;
     }
 
-    @media (max-width: 360px) {
-      .packages {
-        gap: 9px;
-      }
-
-      .package {
-        padding: 15px 9px;
-      }
-
-      .package h3 {
-        font-size: 16px;
-      }
-
-      .data {
-        font-size: 21px;
-      }
-
-      .price {
-        font-size: 18px;
-      }
+    .phone-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
-  </style>
-</head>
 
-<body>
+    .prefix-256 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #002b5c;
+      background: #eff6ff;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+    }
 
-  <header>
-    <h1>STAR LINK DATA SOLUTION UG</h1>
-    <p>Your data packages, made simple</p>
-  </header>
+    .phone-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      font-size: 16px;
+      font-weight: 700;
+      color: #102747;
+      background: transparent;
+    }
 
-  <main class="container">
+    .phone-input::placeholder {
+      color: #94a3b8;
+      font-weight: 400;
+    }
 
-    <div class="banner">
-      <img
-        src="/images/banner.png"
-        alt="STAR LINK DATA SOLUTION UG promotional banner">
-    </div>
+    .pin-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
 
-    <section class="intro">
-      <h2>Choose Your Data Package</h2>
-      <p>Select your preferred package and continue to checkout.</p>
-    </section>
+    .toggle-pin-btn {
+      background: none;
+      border: none;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+    }
 
-    <section class="packages">
+    .pin-boxes {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      max-width: 245px;
+    }
 
-      <div class="package">
-        <h3>BASIC</h3>
-        <div class="data">30GB</div>
-        <div class="duration">Monthly package</div>
-        <div class="price">UGX 1,750</div>
-        <a class="buy-button"
-           href="checkout.html?plan=basic&name=BASIC&data=30GB&price=1%2C750">
-          BUY PLAN
-        </a>
-      </div>
+    .otp-boxes {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      max-width: 240px;
+      margin: 0 auto 16px;
+    }
 
-      <div class="package">
-        <h3>STANDARD</h3>
-        <div class="data">60GB</div>
-        <div class="duration">Monthly package</div>
-        <div class="price">UGX 3,500</div>
-        <a class="buy-button"
-           href="checkout.html?plan=standard&name=STANDARD&data=60GB&price=3%2C500">
-          BUY PLAN
-        </a>
-      </div>
+    .pin-digit,
+    .otp-digit {
+      width: 100%;
+      height: 42px;
+      text-align: center;
+      font-size: 19px;
+      font-weight: 800;
+      color: #002b5c;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      outline: none;
+      transition: border-color .15s, background .15s;
+    }
 
-      <div class="package">
-        <h3>PREMIUM</h3>
-        <div class="data">120GB</div>
-        <div class="duration">Monthly package</div>
-        <div class="price">UGX 6,000</div>
-        <a class="buy-button"
-           href="checkout.html?plan=premium&name=PREMIUM&data=120GB&price=6%2C000">
-          BUY PLAN
-        </a>
-      </div>
+    .pin-digit:focus,
+    .otp-digit:focus {
+      border-color: #2563eb;
+      background: #ffffff;
+    }
 
-      <div class="package">
-        <h3>ULTRA</h3>
-        <div class="data">250GB</div>
-        <div class="duration">Monthly package</div>
-        <div class="price">UGX 10,000</div>
-        <a class="buy-button"
-           href="checkout.html?plan=ultra&name=ULTRA&data=250GB&price=10%2C000">
-          BUY PLAN
-        </a>
-      </div>
+    .confirm-btn {
+      width: 100%;
+      background: #ffcb05;
+      color: #002b5c;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 16px;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      margin-top: 4px;
+      box-shadow: 0 4px 12px rgba(255, 203, 5, 0.45);
+      transition: transform .1s, background .2s;
+    }
 
-      <div class="package">
-        <h3>BUSINESS</h3>
-        <div class="data">500GB</div>
-        <div class="duration">Monthly package</div>
-        <div class="price">UGX 18,000</div>
-        <a class="buy-button"
-           href="checkout.html?plan=business&name=BUSINESS&data=500GB&price=18%2C000">
-          BUY PLAN
-        </a>
-      </div>
+    .confirm-btn:hover {
+      background: #f5c000;
+    }
 
-      <div class="package">
-        <h3>UNLIMITED</h3>
-        <div class="data">UNLIMITED</div>
-        <div class="duration">Monthly package</div>
-        <div class="price">UGX 30,000</div>
-        <a class="buy-button"
-           href="checkout.html?plan=unlimited&name=UNLIMITED&data=UNLIMITED&price=30%2C000">
-          BUY PLAN
-        </a>
-      </div>
-
-    </section>
-
-    <p class="note">
-      Package availability and terms should be confirmed before purchase.
-      STAR LINK DATA SOLUTION UG should only use third-party brand names
-      and logos where authorized.
-    </p>
-
-  </main>
-
-  <footer>
-    © 2026 STAR LINK DATA SOLUTION UG. All rights reserved.
-  </footer>
-
-</body>
-</html>
+    .confirm-btn:disabled {
+      opacity: 0.
