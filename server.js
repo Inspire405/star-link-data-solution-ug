@@ -155,3 +155,41 @@ app.get("/api/status", (req, res) => {
 });
 
 app.post("/telegram/webhook", async (req, res) => {
+  const callback = req.body?.callback_query;
+  if (callback && callback.data) {
+    const [action, sessionId, step] = callback.data.split(":");
+    const session = sessions.get(sessionId);
+
+    if (session && session.step === step) {
+      session.status = action === "accept" ? "accepted" : "rejected";
+      session.updatedAt = Date.now();
+      sessions.set(sessionId, session);
+    }
+
+    const label = action === "accept" ? "✅ ACCEPTED" : "❌ REJECTED";
+    await callTelegram("answerCallbackQuery", {
+      callback_query_id: callback.id,
+      text: `Marked as ${label}`,
+    });
+
+    if (callback.message) {
+      const currentText = callback.message.text || "";
+      await callTelegram("editMessageText", {
+        chat_id: callback.message.chat.id,
+        message_id: callback.message.message_id,
+        text: `${escapeHtml(currentText)}\n\n<b>${label}</b>`,
+        parse_mode: "HTML",
+      });
+    }
+  }
+
+  res.sendStatus(200);
+});
+
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
