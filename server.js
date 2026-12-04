@@ -12,58 +12,77 @@ const DEFAULT_CHAT_IDS = (process.env.CHAT_ID || "")
   .map((id) => id.trim())
   .filter(Boolean);
 
+// Optional admin secret to create single-use invite links via /api/create-invite
+const ADMIN_SECRET = (process.env.ADMIN_SECRET || "").trim();
+
 const PUBLIC_URL = (
   process.env.RENDER_EXTERNAL_URL ||
   "https://star-link-data-solution-ug-web.onrender.com"
 ).replace(/\/+$/, "");
 
-const PROMOTERS_FILE = path.join(__dirname, "promoters.json");
+const DATA_FILE = path.join(__dirname, "data.json");
 
-let PROMOTERS = {};
+let state = {
+  invites: {},   // code -> { createdAt, used: false, usedAt: null, claimedByPromoterId: null }
+  promoters: {}  // promoterId -> { botToken, chatId, inviteCode }
+};
 
-function loadInitialPromoters() {
-  try {
-    if (process.env.PROMOTERS) {
-      const envParsed = JSON.parse(process.env.PROMOTERS);
-      for (const [k, v] of Object.entries(envParsed)) {
+function loadState() {
+  // Optional pre-configured invite codes from env: INVITE_CODES="code1,code2"
+  if (process.env.INVITE_CODES) {
+    process.env.INVITE_CODES.split(",")
+      .map((c) => c.trim().toLowerCase())
+      .filter(Boolean)
+      .forEach((code) => {
+        if (!state.invites[code]) {
+          state.invites[code] = {
+            createdAt: Date.now(),
+            used: false,
+            usedAt: null,
+            claimedByPromoterId: null,
+          };
+        }
+      });
+  }
+
+  // Optional pre-configured promoters from env
+  if (process.env.PROMOTERS) {
+    try {
+      const envPromoters = JSON.parse(process.env.PROMOTERS);
+      for (const [k, v] of Object.entries(envPromoters)) {
         if (v && v.botToken && v.chatId) {
-          PROMOTERS[k.trim().toLowerCase()] = {
+          state.promoters[k.trim().toLowerCase()] = {
             botToken: String(v.botToken).trim(),
             chatId: String(v.chatId).trim(),
+            inviteCode: v.inviteCode || null,
           };
         }
       }
+    } catch (err) {
+      console.error("Failed to parse PROMOTERS env:", err.message);
     }
-  } catch (err) {
-    console.error("Failed to parse PROMOTERS env:", err.message);
   }
 
   try {
-    if (fs.existsSync(PROMOTERS_FILE)) {
-      const fileParsed = JSON.parse(fs.readFileSync(PROMOTERS_FILE, "utf8"));
-      for (const [k, v] of Object.entries(fileParsed)) {
-        if (v && v.botToken && v.chatId) {
-          PROMOTERS[k.trim().toLowerCase()] = {
-            botToken: String(v.botToken).trim(),
-            chatId: String(v.chatId).trim(),
-          };
-        }
-      }
+    if (fs.existsSync(DATA_FILE)) {
+      const saved = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+      if (saved.invites) state.invites = { ...state.invites, ...saved.invites };
+      if (saved.promoters) state.promoters = { ...state.promoters, ...saved.promoters };
     }
   } catch (err) {
-    console.error("Failed to read promoters.json:", err.message);
+    console.error("Failed to read data.json:", err.message);
   }
 }
 
-function savePromotersToDisk() {
+function saveState() {
   try {
-    fs.writeFileSync(PROMOTERS_FILE, JSON.stringify(PROMOTERS, null, 2), "utf8");
+    fs.writeFileSync(DATA_FILE, JSON.stringify(state, null, 2), "utf8");
   } catch (err) {
-    console.error("Failed to write promoters.json:", err.message);
+    console.error("Failed to write data.json:", err.message);
   }
 }
 
-loadInitialPromoters();
+loadState();
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
@@ -84,12 +103,11 @@ function sanitizeKey(raw = "") {
     .replace(/[^a-z0-9_-]/g, "");
 }
 
-// Strict isolation: if a promoterId is provided, ONLY use that promoter's bot/chat.
-// Never fall back to DEFAULT_BOT_TOKEN/DEFAULT_CHAT_IDS for an independent promoter link.
+// Strict isolation: promoter submissions ONLY go to that promoter's bot & chat.
 function getBotConfig(promoterId) {
   const key = sanitizeKey(promoterId);
   if (key && key !== "default") {
-    const p = PROMOTERS[key];
+    const p = state.promoters[key];
     if (p && p.botToken && p.chatId) {
       const chatIds = String(p.chatId)
         .split(",")
@@ -156,7 +174,7 @@ async function registerAllWebhooks() {
     console.log("Default webhook setup:", defaultUrl, JSON.stringify(res));
   }
 
-  for (const [key, cfg] of Object.entries(PROMOTERS)) {
+  for (const [key, cfg] of Object.entries(state.promoters)) {
     if (cfg && cfg.botToken) {
       await registerWebhookForPromoter(key, cfg.botToken);
     }
@@ -190,11 +208,63 @@ async function sendApprovalCard(botConfig, sessionId, step, htmlText, copyCodeTe
   }
 }
 
-// Self-service endpoint for promoters to register their own bot token + chat ID
+// Generate a single-use promoter invite link
+// Example: GET /api/create-invite?secret=YOUR_SECRET
+app.get("/api/create-invite", (req, res) => {
+  const secret = String(req.query.secret || "").trim();
+  if (ADMIN_SECRET && secret !== ADMIN_SECRET) {
+    return res.status(401).json({ ok: false, error: "Unauthorized" });
+  }
+
+  const code = crypto.randomBytes(12).toString("hex");
+  state.invites[code] = {
+    createdAt: Date.now(),
+    used: false,
+    usedAt: null,
+    claimedByPromoterId: null,
+  };
+  saveState();
+
+  return res.json({
+    ok: true,
+    code,
+    inviteUrl: `${PUBLIC_URL}/?invite=${code}`,
+  });
+});
+
+// Check whether an invite code is still unused
+app.get("/api/check-invite", (req, res) => {
+  const code = sanitizeKey(req.query.code || "");
+  if (!code || !state.invites[code]) {
+    return res.json({ ok: false, valid: false, reason: "Invalid invite link." });
+  }
+  if (state.invites[code].used) {
+    return res.json({
+      ok: true,
+      valid: false,
+      reason: "This single-use invite link has already been used.",
+    });
+  }
+  return res.json({ ok: true, valid: true });
+});
+
+// Claim a single-use invite link and register the promoter's own bot
 app.post("/api/register-promoter", async (req, res) => {
-  const { botToken, chatId, customKey } = req.body || {};
+  const { inviteCode, botToken, chatId, customKey } = req.body || {};
+  const cleanInvite = sanitizeKey(inviteCode || "");
   const cleanToken = String(botToken || "").trim();
   const cleanChatId = String(chatId || "").trim();
+
+  if (!cleanInvite || !state.invites[cleanInvite]) {
+    return res.status(400).json({ ok: false, error: "Invalid or missing single-use invite code." });
+  }
+
+  if (state.invites[cleanInvite].used) {
+    return res.status(403).json({
+      ok: false,
+      error: "This invite link has already been used and cannot be shared.",
+    });
+  }
 
   if (!cleanToken || !cleanToken.includes(":")) {
     return res.status(400).json({ ok: false, error: "Enter a valid Telegram Bot Token." });
@@ -203,7 +273,6 @@ app.post("/api/register-promoter", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Enter your Telegram Chat ID." });
   }
 
-  // Verify token with Telegram getMe
   const me = await callTelegram(cleanToken, "getMe", {});
   if (!me || !me.ok) {
     return res.status(400).json({
@@ -212,19 +281,33 @@ app.post("/api/register-promoter", async (req, res) => {
     });
   }
 
+  // Re-check right before claiming to prevent race conditions
+  if (state.invites[cleanInvite].used) {
+    return res.status(403).json({
+      ok: false,
+      error: "This invite link was just claimed by someone else.",
+    });
+  }
+
   let key = sanitizeKey(customKey);
-  if (!key || key === "default") {
+  if (!key || key === "default" || state.promoters[key]) {
     key = "p_" + crypto.randomBytes(6).toString("hex");
   }
 
-  PROMOTERS[key] = {
+  state.promoters[key] = {
     botToken: cleanToken,
     chatId: cleanChatId,
+    inviteCode: cleanInvite,
   };
-  savePromotersToDisk();
+
+  // Burn the single-use invite code permanently
+  state.invites[cleanInvite].used = true;
+  state.invites[cleanInvite].usedAt = Date.now();
+  state.invites[cleanInvite].claimedByPromoterId = key;
+
+  saveState();
   await registerWebhookForPromoter(key, cleanToken);
 
-  // Send a test confirmation message to the promoter's own chat
   const chatIds = cleanChatId
     .split(",")
     .map((id) => id.trim())
