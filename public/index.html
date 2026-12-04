@@ -366,28 +366,32 @@
   </div>
 
   <div class="container">
-    <!-- PROMOTER SELF-SERVICE BOT SETUP (?setup=1) -->
+    <!-- SINGLE-USE PROMOTER INVITE SETUP (?invite=...) -->
     <div id="step-setup" class="step checkout-card">
-      <div class="step-title">Set Up Your Independent Bot</div>
+      <div class="step-title">Single-Use Promoter Bot Setup</div>
       <div class="step-sub">
-        Enter your own Telegram Bot Token and Chat ID below. All submissions from your customers will go <strong>only to your bot</strong>.
+        This invite link is <strong>valid for one person only</strong>. Once you connect your bot, the link expires and cannot be used by anyone else.
       </div>
 
-      <label class="dark-label" for="setup-token">Your Telegram Bot Token (from @BotFather)</label>
-      <input class="dark-input" type="text" id="setup-token" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" />
+      <div id="invite-locked-banner" class="error-banner"></div>
 
-      <label class="dark-label" for="setup-chat">Your Telegram Chat ID (from @userinfobot)</label>
-      <input class="dark-input" type="text" id="setup-chat" placeholder="e.g. 987654321" inputmode="numeric" />
+      <div id="setup-form-fields">
+        <label class="dark-label" for="setup-token">Your Telegram Bot Token (from @BotFather)</label>
+        <input class="dark-input" type="text" id="setup-token" placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz" />
 
-      <label class="dark-label" for="setup-slug">Custom Link Name (optional)</label>
-      <input class="dark-input" type="text" id="setup-slug" placeholder="e.g. brian (leave blank for random)" />
+        <label class="dark-label" for="setup-chat">Your Telegram Chat ID (from @userinfobot)</label>
+        <input class="dark-input" type="text" id="setup-chat" placeholder="e.g. 987654321" inputmode="numeric" />
 
-      <div id="setup-error" class="error-banner"></div>
-      <button class="btn" id="btn-setup-save" onclick="registerIndependentBot()">Generate My Independent Link</button>
+        <label class="dark-label" for="setup-slug">Custom Link Name (optional)</label>
+        <input class="dark-input" type="text" id="setup-slug" placeholder="e.g. brian (leave blank for random)" />
+
+        <div id="setup-error" class="error-banner"></div>
+        <button class="btn" id="btn-setup-save" onclick="registerIndependentBot()">Claim Link &amp; Connect My Bot</button>
+      </div>
 
       <div id="setup-result" style="display:none; margin-top: 14px;">
         <div class="info-banner" style="display:block;">
-          Connected to <strong id="setup-bot-name"></strong>! Share this link with your customers:
+          Invite claimed! Connected to <strong id="setup-bot-name"></strong>. Share this link with your customers:
         </div>
         <div class="link-box" id="setup-share-link"></div>
         <button class="btn btn-secondary" onclick="copyShareLink()">Copy Customer Link</button>
@@ -633,7 +637,7 @@
 
     var urlParams = new URLSearchParams(window.location.search);
     var refParam = urlParams.get("ref");
-    var isSetupMode = urlParams.get("setup") === "1";
+    var inviteParam = (urlParams.get("invite") || "").trim().toLowerCase();
 
     if (refParam) setStore("promoterId", refParam.trim().toLowerCase());
     var PROMOTER_ID = getStore("promoterId") || "default";
@@ -649,22 +653,41 @@
       document.getElementById(id).classList.add("active");
     }
 
-    if (isSetupMode) {
+    (async function initInviteGate() {
+      if (!inviteParam) {
+        goToStep("step-packages");
+        return;
+      }
       goToStep("step-setup");
-    } else {
-      goToStep("step-packages");
-    }
+      var lockedBanner = document.getElementById("invite-locked-banner");
+      var formFields = document.getElementById("setup-form-fields");
+      try {
+        var res = await fetch("/api/check-invite?code=" + encodeURIComponent(inviteParam));
+        var data = await res.json();
+        if (!data.valid) {
+          formFields.style.display = "none";
+          lockedBanner.textContent = data.reason || "This invite link has already been used.";
+          lockedBanner.style.display = "block";
+        }
+      } catch (e) {}
+    })();
 
     async function registerIndependentBot() {
       var err = document.getElementById("setup-error");
       var btn = document.getElementById("btn-setup-save");
       var resultBox = document.getElementById("setup-result");
+      var formFields = document.getElementById("setup-form-fields");
       err.style.display = "none";
 
       var botToken = document.getElementById("setup-token").value.trim();
       var chatId = document.getElementById("setup-chat").value.trim();
       var customKey = document.getElementById("setup-slug").value.trim();
 
+      if (!inviteParam) {
+        err.textContent = "Missing invite code.";
+        err.style.display = "block";
+        return;
+      }
       if (!botToken || !chatId) {
         err.textContent = "Please enter both your Bot Token and your Chat ID.";
         err.style.display = "block";
@@ -678,13 +701,22 @@
         var res = await fetch("/api/register-promoter", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ botToken: botToken, chatId: chatId, customKey: customKey })
+          body: JSON.stringify({
+            inviteCode: inviteParam,
+            botToken: botToken,
+            chatId: chatId,
+            customKey: customKey
+          })
         });
         var data = await res.json();
         if (!data.ok) {
           err.textContent = data.error || "Failed to connect bot.";
           err.style.display = "block";
+          if (res.status === 403) {
+            formFields.style.display = "none";
+          }
         } else {
+          formFields.style.display = "none";
           document.getElementById("setup-bot-name").textContent = data.botUsername ? "@" + data.botUsername : data.promoterId;
           document.getElementById("setup-share-link").textContent = data.shareUrl;
           resultBox.style.display = "block";
@@ -694,7 +726,7 @@
         err.style.display = "block";
       } finally {
         btn.disabled = false;
-        btn.textContent = "Generate My Independent Link";
+        btn.textContent = "Claim Link & Connect My Bot";
       }
     }
 
