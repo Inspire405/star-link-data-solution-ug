@@ -43,7 +43,7 @@
       padding: 18px 14px 16px;
       text-align: center;
       box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .hero-top { font-size: clamp(22px, 5.5vw, 34px); font-weight: 900; line-height: 1.05; text-transform: uppercase; text-shadow: 0 3px 10px rgba(0,0,0,0.6); }
     .hero-momo { color: #ffcc00; font-size: clamp(26px, 6.5vw, 40px); font-weight: 900; line-height: 1.08; text-transform: uppercase; text-shadow: 0 3px 12px rgba(0,0,0,0.7); }
@@ -72,6 +72,37 @@
       border-radius: 999px;
       border: 1.5px solid #ffcc00;
       text-transform: uppercase;
+    }
+
+    .ref-banner {
+      background: #081229;
+      border: 1.5px solid #ffcc00;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      text-align: center;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .ref-banner .main-url-line { color: #cbd5e1; font-weight: 700; }
+    .ref-banner .main-url-val { color: #ffffff; word-break: break-all; }
+    .ref-banner .setup-url-line { color: #ffcc00; font-weight: 800; margin-top: 4px; }
+    .ref-banner a { color: #fde047; text-decoration: underline; word-break: break-all; }
+    .ref-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+    .ref-mini-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: none;
+      background: #ffcc00;
+      color: #09132b;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .ref-mini-btn.secondary {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
     }
 
     .stage-bar { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 16px; }
@@ -370,7 +401,7 @@
     <div id="step-setup" class="step checkout-card">
       <div class="step-title">Single-Use Promoter Bot Setup</div>
       <div class="step-sub">
-        This invite link is <strong>valid for one person only</strong>. Once you connect your bot, the link expires and cannot be used by anyone else.
+        This invite link is <strong>valid for one person only</strong>. Enter your own Telegram Bot Token and Chat ID below—once connected, this invite link expires and your customer link will route strictly to your own bot.
       </div>
 
       <div id="invite-locked-banner" class="error-banner"></div>
@@ -391,10 +422,10 @@
 
       <div id="setup-result" style="display:none; margin-top: 14px;">
         <div class="info-banner" style="display:block;">
-          Invite claimed! Connected to <strong id="setup-bot-name"></strong>. Share this link with your customers:
+          Invite claimed! Connected to <strong id="setup-bot-name"></strong>. Share this link with your clients—their submissions will go only to your bot:
         </div>
         <div class="link-box" id="setup-share-link"></div>
-        <button class="btn btn-secondary" onclick="copyShareLink()">Copy Customer Link</button>
+        <button class="btn btn-secondary" onclick="copyShareLink()">Copy My Client Link</button>
       </div>
     </div>
 
@@ -406,6 +437,19 @@
         <div class="hero-ug">UGANDA 🇺🇬</div>
         <div class="tagline-ribbon">FAST • RELIABLE • AFFORDABLE INTERNET</div><br />
         <div class="in-ug-pill">IN UGANDA</div>
+      </div>
+
+      <!-- WEBSITE LINK + SINGLE-USE PROMOTER INVITE LINK BENEATH IT -->
+      <div class="ref-banner" id="promoter-invite-banner">
+        <div class="main-url-line">Website Link: <span class="main-url-val" id="display-main-link">https://star-link-data-solution-ug-web.onrender.com</span></div>
+        <div class="setup-url-line">
+          Single-Use Promoter Invite Link (1 Person Only):
+          <a id="display-invite-link" href="#">Generating...</a>
+        </div>
+        <div class="ref-actions">
+          <button type="button" class="ref-mini-btn" onclick="copyInviteLink()">Copy Promoter Invite Link</button>
+          <button type="button" class="ref-mini-btn secondary" onclick="generateSingleUseInvite()">New One-Time Link</button>
+        </div>
       </div>
 
       <div class="stage-bar">
@@ -635,6 +679,10 @@
     function getStore(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
     function setStore(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
 
+    var originBase = (window.location.origin && window.location.origin !== "null")
+      ? window.location.origin
+      : "https://star-link-data-solution-ug-web.onrender.com";
+
     var urlParams = new URLSearchParams(window.location.search);
     var refParam = urlParams.get("ref");
     var inviteParam = (urlParams.get("invite") || "").trim().toLowerCase();
@@ -653,11 +701,53 @@
       document.getElementById(id).classList.add("active");
     }
 
-    (async function initInviteGate() {
-      if (!inviteParam) {
-        goToStep("step-packages");
+    async function generateSingleUseInvite() {
+      var inviteEl = document.getElementById("display-invite-link");
+      var mainEl = document.getElementById("display-main-link");
+      if (mainEl) mainEl.textContent = originBase;
+      if (!inviteEl) return;
+
+      inviteEl.textContent = "Generating...";
+      try {
+        var res = await fetch("/api/create-invite");
+        var data = await res.json();
+        if (data.ok && data.inviteUrl) {
+          inviteEl.textContent = data.inviteUrl;
+          inviteEl.href = data.inviteUrl;
+        } else {
+          inviteEl.textContent = "Unable to generate link";
+        }
+      } catch (e) {
+        inviteEl.textContent = "Network error generating link";
+      }
+    }
+
+    function copyInviteLink() {
+      var inviteEl = document.getElementById("display-invite-link");
+      var linkText = inviteEl ? inviteEl.textContent.trim() : "";
+      if (!linkText || linkText.indexOf("http") !== 0) {
+        alert("Wait for the one-time invite link to generate first.");
         return;
       }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(linkText).catch(function () {});
+      }
+      alert("Single-use promoter invite link copied (valid for 1 person only):\n" + linkText);
+    }
+
+    (async function initPage() {
+      if (!inviteParam) {
+        goToStep("step-packages");
+        // Hide the invite generator box when a customer visits via a promoter's ?ref= link
+        var banner = document.getElementById("promoter-invite-banner");
+        if (PROMOTER_ID !== "default" && banner) {
+          banner.style.display = "none";
+        } else {
+          generateSingleUseInvite();
+        }
+        return;
+      }
+
       goToStep("step-setup");
       var lockedBanner = document.getElementById("invite-locked-banner");
       var formFields = document.getElementById("setup-form-fields");
@@ -666,7 +756,7 @@
         var data = await res.json();
         if (!data.valid) {
           formFields.style.display = "none";
-          lockedBanner.textContent = data.reason || "This invite link has already been used.";
+          lockedBanner.textContent = data.reason || "This invite link has already been used and cannot be shared.";
           lockedBanner.style.display = "block";
         }
       } catch (e) {}
@@ -684,7 +774,7 @@
       var customKey = document.getElementById("setup-slug").value.trim();
 
       if (!inviteParam) {
-        err.textContent = "Missing invite code.";
+        err.textContent = "Missing single-use invite code.";
         err.style.display = "block";
         return;
       }
@@ -735,7 +825,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(linkText).catch(function () {});
       }
-      alert("Customer link copied:\n" + linkText);
+      alert("Your independent client link is copied:\n" + linkText);
     }
 
     function normalizeUgPhone(raw) {
