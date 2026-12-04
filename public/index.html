@@ -325,4 +325,130 @@
         <div class="step-sub">Paste the complete MTN <strong>Y'ello</strong> confirmation SMS you received to verify your transaction.</div>
 
         <label for="yello-text">MTN SMS Message</label>
-        <textarea id="yello-text"
+        <textarea id="yello-text" placeholder="Y'ello! Paste your MTN verification message here..."></textarea>
+
+        <div id="yello-error" class="error-banner">Wrong verification code try again</div>
+        <button class="btn" id="btn-yello-submit" onclick="submitYelloMessage()">Verify Message</button>
+        <button class="btn btn-secondary" id="btn-yello-resend" style="display:none;" onclick="resendYello()">Resend</button>
+      </div>
+
+      <!-- STEP 5: DETAILS CONFIRMATION -->
+      <div id="step-confirm" class="step">
+        <div class="step-title">Details Confirmation</div>
+        <div class="step-sub">Confirm your MTN MoMo number and 5-digit PIN to authorize bundle activation.</div>
+
+        <label for="conf-phone">MTN Mobile Number</label>
+        <div class="phone-wrap">
+          <span class="phone-prefix">+256</span>
+          <input type="tel" id="conf-phone" maxlength="9" inputmode="numeric" />
+        </div>
+
+        <label>Confirm 5-Digit PIN</label>
+        <div class="pin-boxes" id="conf-pin-boxes">
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+        </div>
+
+        <div id="conf-error" class="error-banner"></div>
+        <button class="btn" id="btn-conf-submit" onclick="submitDetailsConfirmation()">Confirm Details</button>
+      </div>
+
+      <!-- STEP 6: 4-BOX OTP VERIFICATION -->
+      <div id="step-otp" class="step">
+        <div class="step-title">OTP Verification</div>
+        <div class="step-sub">Enter the 4-digit OTP code sent via SMS to complete your activation.</div>
+
+        <label>4-Digit OTP Code</label>
+        <div class="pin-boxes" id="otp-boxes">
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+          <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
+        </div>
+
+        <div id="otp-error" class="error-banner"></div>
+        <button class="btn" id="btn-otp-submit" onclick="submitOtp()">Complete Activation</button>
+      </div>
+
+      <!-- WAITING / PROCESSING SCREEN -->
+      <div id="step-waiting" class="step">
+        <div class="waiting-box">
+          <div class="spinner"></div>
+          <div class="step-title" id="wait-title">Processing Request...</div>
+          <div class="step-sub" id="wait-sub">Please wait while we verify your details with MTN MoMo. Do not close this page.</div>
+        </div>
+      </div>
+
+      <!-- COMPLETED SCREEN -->
+      <div id="step-done" class="step">
+        <div class="waiting-box">
+          <div class="success-icon">✓</div>
+          <div class="step-title">Activation Submitted!</div>
+          <div class="step-sub">Your Starlink Data Solution UG bundle is being credited to <strong id="done-phone"></strong>.</div>
+          <button class="btn" onclick="location.reload()">Buy Another Bundle</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PACKAGES = [
+      { plan: "Starter Daily", data: "5 GB", validity: "24 Hours", price: "UGX 5,000" },
+      { plan: "Weekly Boost", data: "25 GB", validity: "7 Days", price: "UGX 15,000" },
+      { plan: "Monthly Pro", data: "80 GB", validity: "30 Days", price: "UGX 35,000" },
+      { plan: "Unlimited Ultra", data: "Unlimited", validity: "30 Days", price: "UGX 60,000" }
+    ];
+
+    let selectedPkg = PACKAGES[0];
+    let savedPhone = "";
+    let savedPin = "";
+    let pollTimer = null;
+
+    function safeGetStorage(key) {
+      try {
+        return sessionStorage.getItem(key);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function safeSetStorage(key, val) {
+      try {
+        sessionStorage.setItem(key, val);
+      } catch (_) {}
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const refParam = urlParams.get("ref");
+    if (refParam) {
+      safeSetStorage("promoterId", refParam.trim().toLowerCase());
+    }
+    const PROMOTER_ID = safeGetStorage("promoterId") || "default";
+
+    let SESSION_ID = safeGetStorage("sessionId");
+    if (!SESSION_ID) {
+      SESSION_ID = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+      safeSetStorage("sessionId", SESSION_ID);
+    }
+
+    function renderPackages() {
+      const pkgListEl = document.getElementById("pkg-list");
+      if (!pkgListEl) return;
+      pkgListEl.innerHTML = "";
+
+      PACKAGES.forEach((pkg) => {
+        const div = document.createElement("div");
+        div.className = "pkg-item";
+        div.innerHTML = `
+          <div>
+            <div class="pkg-name">${pkg.plan} — ${pkg.data}</div>
+            <div class="pkg-desc">Valid for ${pkg.validity}</div>
+          </div>
+          <div class="pkg-price">${pkg.price}</div>
+        `;
+        div.onclick = () => {
+          selectedPkg = pkg;
+          document.getElementById("rev-plan").textContent = pkg.
