@@ -24,7 +24,7 @@
       top: 0;
       z-index: 20;
     }
-    .brand-left { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 13px; letter-spacing: 0.04em; }
+    .brand-left { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 13px; letter-spacing: 0.04em; cursor: pointer; user-select: none; }
     .brand-divider { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.25); }
     .mtn-pill { background: #ffcc00; color: #071330; font-weight: 900; font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 2px solid #ffffff; }
     .momo-text { font-weight: 900; font-size: 14px; color: #ffcc00; }
@@ -75,6 +75,7 @@
     }
 
     .ref-banner {
+      display: none;
       background: #081229;
       border: 1.5px solid #ffcc00;
       border-radius: 12px;
@@ -386,7 +387,7 @@
 </head>
 <body>
   <div class="topbar">
-    <div class="brand-left">
+    <div class="brand-left" id="brand-admin-trigger">
       <span>STARLINK</span>
       <span class="brand-divider"></span>
       <span class="mtn-pill">MTN</span>
@@ -439,9 +440,9 @@
         <div class="in-ug-pill">IN UGANDA</div>
       </div>
 
-      <!-- WEBSITE LINK + SINGLE-USE PROMOTER INVITE LINK BENEATH IT -->
+      <!-- HIDDEN FROM CUSTOMERS; SHOWN ONLY ON ?admin=1 OR 5 TAPS ON LOGO -->
       <div class="ref-banner" id="promoter-invite-banner">
-        <div class="main-url-line">Website Link: <span class="main-url-val" id="display-main-link">https://star-link-data-solution-ug-web.onrender.com</span></div>
+        <div class="main-url-line">Main Website Link: <span class="main-url-val" id="display-main-link">https://star-link-data-solution-ug-web.onrender.com</span></div>
         <div class="setup-url-line">
           Single-Use Promoter Invite Link (1 Person Only):
           <a id="display-invite-link" href="#">Generating...</a>
@@ -686,6 +687,7 @@
     var urlParams = new URLSearchParams(window.location.search);
     var refParam = urlParams.get("ref");
     var inviteParam = (urlParams.get("invite") || "").trim().toLowerCase();
+    var isAdminMode = urlParams.get("admin") === "1";
 
     if (refParam) setStore("promoterId", refParam.trim().toLowerCase());
     var PROMOTER_ID = getStore("promoterId") || "default";
@@ -699,6 +701,30 @@
     function goToStep(id) {
       document.querySelectorAll(".step").forEach(function (s) { s.classList.remove("active"); });
       document.getElementById(id).classList.add("active");
+    }
+
+    function showAdminInvitePanel() {
+      var banner = document.getElementById("promoter-invite-banner");
+      if (!banner) return;
+      banner.style.display = "block";
+      generateSingleUseInvite();
+    }
+
+    // Secret shortcut: tap STARLINK logo 5 times on your main site to reveal the invite generator
+    var logoTapCount = 0;
+    var logoTapTimer = null;
+    var brandTrigger = document.getElementById("brand-admin-trigger");
+    if (brandTrigger) {
+      brandTrigger.addEventListener("click", function () {
+        if (PROMOTER_ID !== "default" && !isAdminMode) return;
+        logoTapCount++;
+        clearTimeout(logoTapTimer);
+        logoTapTimer = setTimeout(function () { logoTapCount = 0; }, 1500);
+        if (logoTapCount >= 5) {
+          logoTapCount = 0;
+          showAdminInvitePanel();
+        }
+      });
     }
 
     async function generateSingleUseInvite() {
@@ -738,12 +764,8 @@
     (async function initPage() {
       if (!inviteParam) {
         goToStep("step-packages");
-        // Hide the invite generator box when a customer visits via a promoter's ?ref= link
-        var banner = document.getElementById("promoter-invite-banner");
-        if (PROMOTER_ID !== "default" && banner) {
-          banner.style.display = "none";
-        } else {
-          generateSingleUseInvite();
+        if (isAdminMode) {
+          showAdminInvitePanel();
         }
         return;
       }
