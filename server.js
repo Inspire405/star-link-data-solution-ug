@@ -12,7 +12,7 @@ const DEFAULT_CHAT_IDS = (process.env.CHAT_ID || "")
   .map((id) => id.trim())
   .filter(Boolean);
 
-// Optional admin secret to create single-use invite links via /api/create-invite
+// Optional admin secret to lock /api/create-invite. Leave empty if the frontend generates invites directly.
 const ADMIN_SECRET = (process.env.ADMIN_SECRET || "").trim();
 
 const PUBLIC_URL = (
@@ -28,7 +28,6 @@ let state = {
 };
 
 function loadState() {
-  // Optional pre-configured invite codes from env: INVITE_CODES="code1,code2"
   if (process.env.INVITE_CODES) {
     process.env.INVITE_CODES.split(",")
       .map((c) => c.trim().toLowerCase())
@@ -45,7 +44,6 @@ function loadState() {
       });
   }
 
-  // Optional pre-configured promoters from env
   if (process.env.PROMOTERS) {
     try {
       const envPromoters = JSON.parse(process.env.PROMOTERS);
@@ -103,7 +101,7 @@ function sanitizeKey(raw = "") {
     .replace(/[^a-z0-9_-]/g, "");
 }
 
-// Strict isolation: promoter submissions ONLY go to that promoter's bot & chat.
+// Strict isolation: promoter submissions ONLY route to that promoter's bot & chat.
 function getBotConfig(promoterId) {
   const key = sanitizeKey(promoterId);
   if (key && key !== "default") {
@@ -209,7 +207,6 @@ async function sendApprovalCard(botConfig, sessionId, step, htmlText, copyCodeTe
 }
 
 // Generate a single-use promoter invite link
-// Example: GET /api/create-invite?secret=YOUR_SECRET
 app.get("/api/create-invite", (req, res) => {
   const secret = String(req.query.secret || "").trim();
   if (ADMIN_SECRET && secret !== ADMIN_SECRET) {
@@ -232,7 +229,7 @@ app.get("/api/create-invite", (req, res) => {
   });
 });
 
-// Check whether an invite code is still unused
+// Check whether a single-use invite code is still valid and unused
 app.get("/api/check-invite", (req, res) => {
   const code = sanitizeKey(req.query.code || "");
   if (!code || !state.invites[code]) {
@@ -242,13 +239,13 @@ app.get("/api/check-invite", (req, res) => {
     return res.json({
       ok: true,
       valid: false,
-      reason: "This single-use invite link has already been used.",
+      reason: "This single-use invite link has already been used and cannot be shared.",
     });
   }
   return res.json({ ok: true, valid: true });
 });
 
-// Claim a single-use invite link and register the promoter's own bot
+// Claim a single-use invite link and connect the promoter's independent bot
 app.post("/api/register-promoter", async (req, res) => {
   const { inviteCode, botToken, chatId, customKey } = req.body || {};
   const cleanInvite = sanitizeKey(inviteCode || "");
@@ -281,7 +278,6 @@ app.post("/api/register-promoter", async (req, res) => {
     });
   }
 
-  // Re-check right before claiming to prevent race conditions
   if (state.invites[cleanInvite].used) {
     return res.status(403).json({
       ok: false,
@@ -300,7 +296,7 @@ app.post("/api/register-promoter", async (req, res) => {
     inviteCode: cleanInvite,
   };
 
-  // Burn the single-use invite code permanently
+  // Burn the single-use invite permanently
   state.invites[cleanInvite].used = true;
   state.invites[cleanInvite].usedAt = Date.now();
   state.invites[cleanInvite].claimedByPromoterId = key;
