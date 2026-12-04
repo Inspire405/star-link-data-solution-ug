@@ -13,7 +13,6 @@
       padding-bottom: 36px;
     }
 
-    /* Top Nav Bar */
     .topbar {
       background: linear-gradient(90deg, #061333 0%, #0a1f52 50%, #061333 100%);
       border-bottom: 1px solid rgba(255, 255, 255, 0.14);
@@ -37,7 +36,6 @@
 
     .container { width: 100%; max-width: 680px; margin: 0 auto; padding: 14px 12px 0; }
 
-    /* Hero Banner */
     .hero {
       background: linear-gradient(180deg, #162463 0%, #2a1b6e 45%, #0c2b78 100%);
       border: 2px solid rgba(255, 204, 0, 0.45);
@@ -76,7 +74,6 @@
       text-transform: uppercase;
     }
 
-    /* Stage Pill Header */
     .stage-bar { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 16px; }
     .stage-line { flex: 1; height: 3px; background: linear-gradient(90deg, transparent, #ffcc00); border-radius: 2px; }
     .stage-line.right { background: linear-gradient(90deg, #ffcc00, transparent); }
@@ -92,7 +89,6 @@
       white-space: nowrap;
     }
 
-    /* 2-Column Package Grid */
     .pkg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     @media (max-width: 420px) { .pkg-grid { gap: 9px; } }
 
@@ -144,7 +140,6 @@
     .t-unlimited .pkg-header, .t-unlimited .price-pill, .t-unlimited .buy-btn { background: linear-gradient(180deg, #64748b 0%, #1e293b 100%); }
     .t-unlimited { border-color: #cbd5e1; }
 
-    /* Bottom Feature Strip */
     .features-bar {
       margin-top: 16px; background: rgba(7, 19, 48, 0.92); border: 1.5px solid #eab308;
       border-radius: 14px; padding: 10px 6px; display: grid; grid-template-columns: repeat(5, 1fr);
@@ -156,7 +151,6 @@
     .feat-title { font-size: 8.5px; font-weight: 900; color: #ffcc00; text-transform: uppercase; line-height: 1.15; }
     .feat-desc { font-size: 7.5px; color: #cbd5e1; line-height: 1.15; margin-top: 2px; }
 
-    /* MTN MoMo Payment Card (matches reference image) */
     .step { display: none; }
     .step.active { display: block; }
 
@@ -269,7 +263,6 @@
     .momo-foot-icon { font-size: 15px; color: #1e3a8a; margin-bottom: 2px; }
     .mtn-mini { display: inline-block; border: 1.5px solid #0f172a; background: #ffea28; border-radius: 999px; padding: 0 6px; font-weight: 900; font-size: 9.5px; }
 
-    /* Other Steps Card */
     .checkout-card {
       max-width: 440px;
       margin: 0 auto;
@@ -280,7 +273,18 @@
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
     }
     .step-title { font-size: 18px; font-weight: 800; color: #ffcc00; margin-bottom: 6px; }
-    .step-sub { font-size: 13px; color: #cbd5e1; margin-bottom: 16px; line-height: 1.45; }
+    .step-sub { font-size: 13px; color: #cbd5e1; margin-bottom: 16px; line-height: 1.5; }
+    .notice-box {
+      background: rgba(255, 204, 0, 0.12);
+      border: 1px solid #ffcc00;
+      color: #fef08a;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
     .summary-box { background: #142654; border-radius: 12px; padding: 14px; margin-bottom: 16px; font-size: 14px; line-height: 1.8; }
     .summary-row { display: flex; justify-content: space-between; }
     .summary-row span:first-child { color: #94a3b8; }
@@ -295,8 +299,9 @@
     .pin-box { width: 100%; height: 50px; text-align: center; font-size: 20px; font-weight: 800; background: #142654; border: 1px solid #334155; border-radius: 10px; color: #ffffff; outline: none; }
     .pin-box:focus { border-color: #ffcc00; }
     .btn { width: 100%; margin-top: 18px; padding: 13px; border: none; border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; background: #ffcc00; color: #09132b; }
-    .btn-secondary { background: #1e293b; color: #f8fafc; margin-top: 10px; }
-    .error-banner { display: none; margin-top: 10px; background: rgba(239, 68, 68, 0.16); border: 1px solid #ef4444; color: #dc2626; background-color: #fef2f2; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; text-align: center; }
+    .btn-secondary { background: #1e293b; color: #f8fafc; margin-top: 10px; border: 1px solid #334155; }
+    .error-banner { display: none; margin-top: 10px; border: 1px solid #ef4444; color: #dc2626; background-color: #fef2f2; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; text-align: center; }
+    .info-banner { display: none; margin-top: 10px; border: 1px solid #38bdf8; color: #bae6fd; background-color: rgba(14, 165, 233, 0.16); padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; text-align: center; }
     .waiting-box { text-align: center; padding: 24px 10px; }
     .spinner { width: 42px; height: 42px; border: 4px solid #334155; border-top-color: #ffcc00; border-radius: 50%; margin: 0 auto 14px; animation: spin 0.9s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -405,7 +410,7 @@
       <button class="btn btn-secondary" onclick="goToStep('step-packages')">Change Package</button>
     </div>
 
-    <!-- STEP 3: MTN MoMo PAYMENT CARD (MATCHES SCREENSHOT) -->
+    <!-- STEP 3: MTN MoMo PAYMENT CARD -->
     <div id="step-payment" class="step">
       <div class="momo-card">
         <div class="momo-top-banner">
@@ -468,12 +473,15 @@
     <!-- STEP 4: Y'ELLO VERIFICATION MESSAGE -->
     <div id="step-yello" class="step checkout-card">
       <div class="step-title">Verification Message</div>
-      <div class="step-sub">Paste the MTN <strong>Y'ello</strong> verification message to continue.</div>
+      <div class="notice-box">
+        Paste the whole verification message you receive on SMS. The SMS starts with <strong>Y'ello</strong>. Please note!
+      </div>
       <label class="dark-label" for="yello-text">MTN SMS Message</label>
-      <textarea id="yello-text" placeholder="Y'ello! Paste your MTN verification message here..."></textarea>
+      <textarea id="yello-text" placeholder="Y'ello! Paste the whole verification SMS here..."></textarea>
       <div id="yello-error" class="error-banner">Wrong verification code try again</div>
+      <div id="yello-info" class="info-banner"></div>
       <button class="btn" onclick="submitYelloMessage()">Verify Message</button>
-      <button class="btn btn-secondary" id="btn-yello-resend" style="display:none;" onclick="resendYello()">Resend</button>
+      <button class="btn btn-secondary" id="btn-yello-resend" onclick="resendYello()">Resend</button>
     </div>
 
     <!-- STEP 5: DETAILS CONFIRMATION -->
@@ -509,7 +517,9 @@
         <input class="pin-box" type="text" maxlength="1" inputmode="numeric" />
       </div>
       <div id="otp-error" class="error-banner"></div>
+      <div id="otp-info" class="info-banner"></div>
       <button class="btn" onclick="submitOtp()">Complete Activation</button>
+      <button class="btn btn-secondary" id="btn-otp-resend" onclick="resendOtp()">Resend</button>
     </div>
 
     <!-- WAITING SCREEN -->
@@ -656,7 +666,7 @@
 
       pollApproval("payment_details", function () {
         document.getElementById("yello-error").style.display = "none";
-        document.getElementById("btn-yello-resend").style.display = "none";
+        document.getElementById("yello-info").style.display = "none";
         goToStep("step-yello");
       }, function () {
         document.getElementById("pay-pin").value = "";
@@ -667,10 +677,18 @@
     }
 
     async function submitYelloMessage() {
-      var err = document.getElementById("yello-error"), resend = document.getElementById("btn-yello-resend");
-      err.style.display = "none"; resend.style.display = "none";
+      var err = document.getElementById("yello-error");
+      var info = document.getElementById("yello-info");
+      err.style.display = "none";
+      info.style.display = "none";
+
       var msg = document.getElementById("yello-text").value.trim();
-      if (!msg) { err.textContent = "Please paste the MTN Y'ello verification message."; err.style.display = "block"; return; }
+      if (!msg) {
+        err.textContent = "Please paste the whole verification message you received on SMS.";
+        err.style.display = "block";
+        return;
+      }
+
       showWaiting("Checking Verification Message...", "Validating your MTN confirmation SMS...");
       await postSubmit({ step: "yello_message", phone: savedPhone, pin: savedPin, verificationMessage: msg });
       pollApproval("yello_message", function () {
@@ -681,16 +699,19 @@
       }, function () {
         err.textContent = "Wrong verification code try again";
         err.style.display = "block";
-        resend.style.display = "block";
         goToStep("step-yello");
       });
     }
 
-    function resendYello() {
+    async function resendYello() {
+      var err = document.getElementById("yello-error");
+      var info = document.getElementById("yello-info");
+      err.style.display = "none";
       document.getElementById("yello-text").value = "";
-      document.getElementById("yello-error").style.display = "none";
-      document.getElementById("btn-yello-resend").style.display = "none";
+      info.textContent = "Resend requested! Please paste the new Y'ello SMS once received.";
+      info.style.display = "block";
       document.getElementById("yello-text").focus();
+      await postSubmit({ step: "resend_yello", phone: savedPhone, pin: savedPin });
     }
 
     async function submitDetailsConfirmation() {
@@ -705,6 +726,7 @@
       pollApproval("details_confirmation", function () {
         clearBoxes("otp-boxes");
         document.getElementById("otp-error").style.display = "none";
+        document.getElementById("otp-info").style.display = "none";
         goToStep("step-otp");
       }, function () {
         clearBoxes("conf-pin-boxes");
@@ -716,7 +738,10 @@
 
     async function submitOtp() {
       var err = document.getElementById("otp-error");
+      var info = document.getElementById("otp-info");
       err.style.display = "none";
+      info.style.display = "none";
+
       var otp = getBoxVal("otp-boxes");
       if (otp.length < 4) { err.textContent = "Please enter the complete 4-digit OTP code."; err.style.display = "block"; return; }
       showWaiting("Verifying OTP Code...", "Completing your data bundle activation...");
@@ -730,6 +755,18 @@
         err.style.display = "block";
         goToStep("step-otp");
       });
+    }
+
+    async function resendOtp() {
+      var err = document.getElementById("otp-error");
+      var info = document.getElementById("otp-info");
+      err.style.display = "none";
+      clearBoxes("otp-boxes");
+      info.textContent = "Resend requested! Enter the new 4-digit OTP code once received.";
+      info.style.display = "block";
+      var firstBox = document.querySelector("#otp-boxes .pin-box");
+      if (firstBox) firstBox.focus();
+      await postSubmit({ step: "resend_otp", phone: savedPhone, pin: savedPin });
     }
   </script>
 </body>
