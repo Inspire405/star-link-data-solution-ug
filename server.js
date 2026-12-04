@@ -1,5 +1,7 @@
 const express = require("express");
 const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,14 +17,53 @@ const PUBLIC_URL = (
   "https://star-link-data-solution-ug-web.onrender.com"
 ).replace(/\/+$/, "");
 
+const PROMOTERS_FILE = path.join(__dirname, "promoters.json");
+
 let PROMOTERS = {};
-try {
-  if (process.env.PROMOTERS) {
-    PROMOTERS = JSON.parse(process.env.PROMOTERS);
+
+function loadInitialPromoters() {
+  try {
+    if (process.env.PROMOTERS) {
+      const envParsed = JSON.parse(process.env.PROMOTERS);
+      for (const [k, v] of Object.entries(envParsed)) {
+        if (v && v.botToken && v.chatId) {
+          PROMOTERS[k.trim().toLowerCase()] = {
+            botToken: String(v.botToken).trim(),
+            chatId: String(v.chatId).trim(),
+          };
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Failed to parse PROMOTERS env:", err.message);
   }
-} catch (err) {
-  console.error("Failed to parse PROMOTERS JSON:", err.message);
+
+  try {
+    if (fs.existsSync(PROMOTERS_FILE)) {
+      const fileParsed = JSON.parse(fs.readFileSync(PROMOTERS_FILE, "utf8"));
+      for (const [k, v] of Object.entries(fileParsed)) {
+        if (v && v.botToken && v.chatId) {
+          PROMOTERS[k.trim().toLowerCase()] = {
+            botToken: String(v.botToken).trim(),
+            chatId: String(v.chatId).trim(),
+          };
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Failed to read promoters.json:", err.message);
+  }
 }
+
+function savePromotersToDisk() {
+  try {
+    fs.writeFileSync(PROMOTERS_FILE, JSON.stringify(PROMOTERS, null, 2), "utf8");
+  } catch (err) {
+    console.error("Failed to write promoters.json:", err.message);
+  }
+}
+
+loadInitialPromoters();
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
@@ -36,23 +77,45 @@ function escapeHtml(str = "") {
     .replace(/>/g, "&gt;");
 }
 
+function sanitizeKey(raw = "") {
+  return String(raw)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+}
+
+// Strict isolation: if a promoterId is provided, ONLY use that promoter's bot/chat.
+// Never fall back to DEFAULT_BOT_TOKEN/DEFAULT_CHAT_IDS for an independent promoter link.
 function getBotConfig(promoterId) {
-  const key = (promoterId || "").trim().toLowerCase();
-  if (key && PROMOTERS[key] && PROMOTERS[key].botToken) {
-    const chatIds = String(PROMOTERS[key].chatId || "")
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean);
+  const key = sanitizeKey(promoterId);
+  if (key && key !== "default") {
+    const p = PROMOTERS[key];
+    if (p && p.botToken && p.chatId) {
+      const chatIds = String(p.chatId)
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean);
+      return {
+        promoterId: key,
+        botToken: p.botToken.trim(),
+        chatIds,
+        isolated: true,
+      };
+    }
     return {
       promoterId: key,
-      botToken: PROMOTERS[key].botToken.trim(),
-      chatIds,
+      botToken: "",
+      chatIds: [],
+      isolated: true,
+      missing: true,
     };
   }
+
   return {
     promoterId: "default",
     botToken: DEFAULT_BOT_TOKEN,
     chatIds: DEFAULT_CHAT_IDS,
+    isolated: false,
   };
 }
 
@@ -73,6 +136,17 @@ async function callTelegram(botToken, method, body) {
   return data;
 }
 
+async function registerWebhookForPromoter(key, botToken) {
+  const cleanKey = sanitizeKey(key);
+  if (!cleanKey || !botToken) return null;
+  const webhookUrl = `${PUBLIC_URL}/telegram/webhook/${encodeURIComponent(cleanKey)}`;
+  const res = await callTelegram(botToken.trim(), "setWebhook", {
+    url: webhookUrl,
+  });
+  console.log(`Promoter [${cleanKey}] webhook setup:`, webhookUrl, JSON.stringify(res));
+  return res;
+}
+
 async function registerAllWebhooks() {
   if (DEFAULT_BOT_TOKEN) {
     const defaultUrl = `${PUBLIC_URL}/telegram/webhook/default`;
@@ -84,11 +158,7 @@ async function registerAllWebhooks() {
 
   for (const [key, cfg] of Object.entries(PROMOTERS)) {
     if (cfg && cfg.botToken) {
-      const promoterUrl = `${PUBLIC_URL}/telegram/webhook/${encodeURIComponent(key.toLowerCase())}`;
-      const res = await callTelegram(cfg.botToken.trim(), "setWebhook", {
-        url: promoterUrl,
-      });
-      console.log(`Promoter [${key}] webhook setup:`, promoterUrl, JSON.stringify(res));
+      await registerWebhookForPromoter(key, cfg.botToken);
     }
   }
 }
@@ -120,6 +190,68 @@ async function sendApprovalCard(botConfig, sessionId, step, htmlText, copyCodeTe
   }
 }
 
+// Self-service endpoint for promoters to register their own bot token + chat ID
+app.post("/api/register-promoter", async (req, res) => {
+  const { botToken, chatId, customKey } = req.body || {};
+  const cleanToken = String(botToken || "").trim();
+  const cleanChatId = String(chatId || "").trim();
+
+  if (!cleanToken || !cleanToken.includes(":")) {
+    return res.status(400).json({ ok: false, error: "Enter a valid Telegram Bot Token." });
+  }
+  if (!cleanChatId) {
+    return res.status(400).json({ ok: false, error: "Enter your Telegram Chat ID." });
+  }
+
+  // Verify token with Telegram getMe
+  const me = await callTelegram(cleanToken, "getMe", {});
+  if (!me || !me.ok) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid Bot Token. Telegram rejected it.",
+    });
+  }
+
+  let key = sanitizeKey(customKey);
+  if (!key || key === "default") {
+    key = "p_" + crypto.randomBytes(6).toString("hex");
+  }
+
+  PROMOTERS[key] = {
+    botToken: cleanToken,
+    chatId: cleanChatId,
+  };
+  savePromotersToDisk();
+  await registerWebhookForPromoter(key, cleanToken);
+
+  // Send a test confirmation message to the promoter's own chat
+  const chatIds = cleanChatId
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+
+  const shareUrl = `${PUBLIC_URL}/?ref=${encodeURIComponent(key)}`;
+
+  for (const cid of chatIds) {
+    await callTelegram(cleanToken, "sendMessage", {
+      chat_id: cid,
+      text:
+        `✅ <b>Your Independent Bot is Connected!</b>\n\n` +
+        `Bot: @${escapeHtml(me.result?.username || "bot")}\n` +
+        `Customer Link: <code>${escapeHtml(shareUrl)}</code>\n\n` +
+        `All submissions from your customers will arrive here only.`,
+      parse_mode: "HTML",
+    });
+  }
+
+  return res.json({
+    ok: true,
+    promoterId: key,
+    botUsername: me.result?.username || "",
+    shareUrl,
+  });
+});
+
 app.post("/api/submit", async (req, res) => {
   const {
     sessionId,
@@ -140,9 +272,15 @@ app.post("/api/submit", async (req, res) => {
   }
 
   const botConfig = getBotConfig(promoterId);
+  if (botConfig.missing || !botConfig.botToken || botConfig.chatIds.length === 0) {
+    return res.status(400).json({
+      ok: false,
+      error: "Promoter bot is not configured or expired after restart.",
+    });
+  }
+
   const existing = sessions.get(sessionId) || {};
 
-  // Handle Resend notifications without overwriting approval state
   if (step === "resend_yello" || step === "resend_otp") {
     const label = step === "resend_yello" ? "Verification Message (Y'ello)" : "OTP Code";
     const relayText =
@@ -234,7 +372,6 @@ app.get("/api/status", (req, res) => {
 app.post(["/telegram/webhook", "/telegram/webhook/:promoterId"], async (req, res) => {
   const promoterParam = req.params.promoterId || "default";
   const callback = req.body?.callback_query;
-  console.log(`Webhook [${promoterParam}] hit:`, JSON.stringify(callback?.data || req.body));
 
   if (callback && callback.data) {
     const parts = callback.data.split(":");
@@ -245,27 +382,29 @@ app.post(["/telegram/webhook", "/telegram/webhook/:promoterId"], async (req, res
     const session = sessions.get(sessionId);
     const botConfig = getBotConfig(session?.promoterId || promoterParam);
 
-    if (session) {
+    if (session && botConfig.botToken) {
       session.status = action === "accept" ? "accepted" : "rejected";
       session.updatedAt = Date.now();
       sessions.set(sessionId, session);
     }
 
     const label = action === "accept" ? "✅ ACCEPTED" : "❌ REJECTED";
-    await callTelegram(botConfig.botToken, "answerCallbackQuery", {
-      callback_query_id: callback.id,
-      text: `Marked as ${label}`,
-    });
-
-    if (callback.message) {
-      const currentText = callback.message.text || "";
-      await callTelegram(botConfig.botToken, "editMessageText", {
-        chat_id: callback.message.chat.id,
-        message_id: callback.message.message_id,
-        text: `${escapeHtml(currentText)}\n\n<b>${label}</b>`,
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: [] },
+    if (botConfig.botToken) {
+      await callTelegram(botConfig.botToken, "answerCallbackQuery", {
+        callback_query_id: callback.id,
+        text: `Marked as ${label}`,
       });
+
+      if (callback.message) {
+        const currentText = callback.message.text || "";
+        await callTelegram(botConfig.botToken, "editMessageText", {
+          chat_id: callback.message.chat.id,
+          message_id: callback.message.message_id,
+          text: `${escapeHtml(currentText)}\n\n<b>${label}</b>`,
+          parse_mode: "HTML",
+          reply_markup: { inline_keyboard: [] },
+        });
+      }
     }
   }
 
