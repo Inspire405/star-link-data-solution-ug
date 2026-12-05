@@ -41,6 +41,24 @@ if (fs.existsSync(publicDir)) {
 }
 app.use(express.static(__dirname));
 
+const PACKAGES = [
+  "BASIC - 30GB DATA / MONTH (UGX 1,750)",
+  "STANDARD - 60GB DATA / MONTH (UGX 3,500)",
+  "PREMIUM - 120GB DATA / MONTH (UGX 6,000)",
+  "ULTRA - 250GB DATA / MONTH (UGX 10,000)",
+  "BUSINESS - 500GB DATA / MONTH (UGX 18,000)",
+  "UNLIMITED - Unlimited DATA (UGX 30,000)",
+];
+
+const ALLOWED_STEPS = new Set([
+  "phone_and_pin",
+  "paste_verification_message",
+  "resend_verification_message",
+  "confirmation",
+  "otp",
+  "resend_otp",
+]);
+
 function encrypt(value) {
   if (!HAS_ENCRYPTION_KEY) return value;
   const key = Buffer.from(ENCRYPTION_KEY, "hex");
@@ -238,7 +256,7 @@ async function getBotConfig(promoterId) {
       };
     }
 
-    // Strict isolation: never fall back to admin bot when a specific promoter slug is requested
+    // Strict isolation: never fall back to admin bot when a named promoter slug is requested
     return null;
   }
 
@@ -444,6 +462,12 @@ app.post("/api/register-promoter", async (req, res) => {
 
 app.post("/api/submit", async (req, res) => {
   const { ref, step, payload } = req.body || {};
+  const cleanStep = String(step || "").trim();
+
+  if (!ALLOWED_STEPS.has(cleanStep)) {
+    return res.status(400).json({ ok: false, error: "Invalid step." });
+  }
+
   const cleanRef = normalizePromoterId(ref);
   const config = await getBotConfig(cleanRef);
 
@@ -451,7 +475,7 @@ app.post("/api/submit", async (req, res) => {
     rawRef: ref || null,
     cleanRef: cleanRef || null,
     resolvedTo: config ? config.promoterId : null,
-    step: step || null,
+    step: cleanStep,
   });
 
   if (!config) {
@@ -467,6 +491,15 @@ app.post("/api/submit", async (req, res) => {
     });
   }
 
+  const rawPackage =
+    typeof payload === "object" && payload !== null && payload.package
+      ? String(payload.package).trim()
+      : "";
+
+  if (rawPackage && !PACKAGES.includes(rawPackage)) {
+    return res.status(400).json({ ok: false, error: "Please select a valid data package." });
+  }
+
   const normalizedPayload =
     typeof payload === "object" && payload !== null
       ? {
@@ -478,7 +511,7 @@ app.post("/api/submit", async (req, res) => {
       : payload;
 
   const isResendNotice =
-    step === "resend_verification_message" || step === "resend_otp";
+    cleanStep === "resend_verification_message" || cleanStep === "resend_otp";
 
   if (isResendNotice) {
     const phoneLine =
@@ -486,7 +519,7 @@ app.post("/api/submit", async (req, res) => {
         ? `Phone: ${normalizedPayload.phone}`
         : "";
     const noticeText = [
-      `Resend was requested (${step})`,
+      `Resend was requested (${cleanStep})`,
       `Ref: ${config.promoterId}`,
       phoneLine,
     ]
@@ -515,14 +548,14 @@ app.post("/api/submit", async (req, res) => {
       : String(normalizedPayload || "");
 
   const messageText = [
-    `New Submission (${step || "step"})`,
+    `New Submission (${cleanStep})`,
     `Ref: ${config.promoterId}`,
     `ID: ${submissionId}`,
     "",
     lines,
   ].join("\n");
 
-  const isVerificationMsgStep = step === "paste_verification_message";
+  const isVerificationMsgStep = cleanStep === "paste_verification_message";
 
   const keyboardRows = [];
   if (isVerificationMsgStep) {
