@@ -441,7 +441,6 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
   const callback = req.body && req.body.callback_query;
   if (callback && callback.id) {
     const rawData = String(callback.data || "");
-    // Supports both "accept:<id>" and "decide:accept:<id>"
     const parts = rawData.split(":");
     const rawAction = parts[0] === "decide" ? parts[1] : parts[0];
     const submissionId = (parts[0] === "decide" ? parts[2] : parts[1]) || "";
