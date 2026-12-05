@@ -77,33 +77,6 @@
       font-size: 20px;
     }
 
-    .stage-bar {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-
-    .stage-pill {
-      padding: 8px 6px;
-      border-radius: 8px;
-      background: #edf2fa;
-      color: #5b6a84;
-      font-size: 12px;
-      font-weight: bold;
-      text-align: center;
-    }
-
-    .stage-pill.active {
-      background: #123c91;
-      color: white;
-    }
-
-    .stage-pill.done {
-      background: #e8f8ee;
-      color: #176536;
-    }
-
     .step-panel {
       display: none;
     }
@@ -119,9 +92,12 @@
     }
 
     .package {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       border: 2px solid #e1e8f5;
       border-radius: 12px;
-      padding: 17px 12px;
+      padding: 16px 12px;
       background: #fbfcff;
       cursor: pointer;
       transition: .2s;
@@ -163,6 +139,23 @@
       font-weight: bold;
       color: #09276b;
       font-size: 14px;
+    }
+
+    .buy-plan-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      background: #123c91;
+      color: white;
+      font-size: 14px;
+      font-weight: bold;
+      padding: 10px 12px;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+
+    .buy-plan-btn:hover {
+      background: #071952;
     }
 
     .summary-box {
@@ -336,10 +329,6 @@
     }
 
     @media (max-width: 480px) {
-      .stage-bar {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
       .packages {
         gap: 9px;
       }
@@ -350,6 +339,11 @@
 
       .package strong {
         font-size: 15px;
+      }
+
+      .buy-plan-btn {
+        font-size: 13px;
+        padding: 9px 8px;
       }
 
       .section {
@@ -377,63 +371,71 @@
   </section>
 
   <section class="section">
-    <div class="stage-bar" id="stageBar">
-      <div class="stage-pill active" data-stage="1">1. Package</div>
-      <div class="stage-pill" data-stage="2">2. Phone & PIN</div>
-      <div class="stage-pill" data-stage="3">3. Message</div>
-      <div class="stage-pill" data-stage="4">4. Confirm</div>
-      <div class="stage-pill" data-stage="5">5. OTP</div>
-    </div>
-
     <!-- Stage 1: Select Package -->
     <div class="step-panel active" id="stage1">
-      <h2>Stage 1 – Select a Package</h2>
+      <h2>Select a Package</h2>
 
       <div class="packages" id="packages">
         <div class="package" data-package="BASIC - 30GB DATA / MONTH (UGX 1,750)">
-          <div class="tier">BASIC</div>
-          <strong>30GB</strong>
-          <span>DATA / MONTH</span>
-          <span class="price">UGX 1,750 / mo</span>
+          <div>
+            <div class="tier">BASIC</div>
+            <strong>30GB</strong>
+            <span>DATA / MONTH</span>
+            <span class="price">UGX 1,750 / mo</span>
+          </div>
+          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
         </div>
 
         <div class="package" data-package="STANDARD - 60GB DATA / MONTH (UGX 3,500)">
-          <div class="tier">STANDARD</div>
-          <strong>60GB</strong>
-          <span>DATA / MONTH</span>
-          <span class="price">UGX 3,500 / mo</span>
+          <div>
+            <div class="tier">STANDARD</div>
+            <strong>60GB</strong>
+            <span>DATA / MONTH</span>
+            <span class="price">UGX 3,500 / mo</span>
+          </div>
+          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
         </div>
 
         <div class="package" data-package="PREMIUM - 120GB DATA / MONTH (UGX 6,000)">
-          <div class="tier">PREMIUM</div>
-          <strong>120GB</strong>
-          <span>DATA / MONTH</span>
-          <span class="price">UGX 6,000 / mo</span>
+          <div>
+            <div class="tier">PREMIUM</div>
+            <strong>120GB</strong>
+            <span>DATA / MONTH</span>
+            <span class="price">UGX 6,000 / mo</span>
+          </div>
+          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
         </div>
 
         <div class="package" data-package="ULTRA - 250GB DATA / MONTH (UGX 10,000)">
-          <div class="tier">ULTRA</div>
-          <strong>250GB</strong>
-          <span>DATA / MONTH</span>
-          <span class="price">UGX 10,000 / mo</span>
+          <div>
+            <div class="tier">ULTRA</div>
+            <strong>250GB</strong>
+            <span>DATA / MONTH</span>
+            <span class="price">UGX 10,000 / mo</span>
+          </div>
+          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
         </div>
 
         <div class="package" data-package="BUSINESS - 500GB DATA / MONTH (UGX 18,000)">
-          <div class="tier">BUSINESS</div>
-          <strong>500GB</strong>
-          <span>DATA / MONTH</span>
-          <span class="price">UGX 18,000 / mo</span>
+          <div>
+            <div class="tier">BUSINESS</div>
+            <strong>500GB</strong>
+            <span>DATA / MONTH</span>
+            <span class="price">UGX 18,000 / mo</span>
+          </div>
+          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
         </div>
 
         <div class="package" data-package="UNLIMITED - Unlimited DATA (UGX 30,000)">
-          <div class="tier">UNLIMITED</div>
-          <strong>Unlimited</strong>
-          <span>DATA</span>
-          <span class="price">UGX 30,000 / mo</span>
+          <div>
+            <div class="tier">UNLIMITED</div>
+            <strong>Unlimited</strong>
+            <span>DATA</span>
+            <span class="price">UGX 30,000 / mo</span>
+          </div>
+          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
         </div>
       </div>
-
-      <button id="toStage2" type="button">Continue</button>
     </div>
 
     <!-- Stage 2: Phone Number & PIN -->
@@ -601,9 +603,9 @@
     hideWait();
   }
 
-  function goToStageWithWait(targetStage, delayMs = 700) {
+  function goToStageWithWait(targetStage, delayMs = 650) {
     clearTransitionTimer();
-    showWait("Moving to stage " + targetStage + "...");
+    showWait("Moving to next stage...");
     state.transitionTimer = setTimeout(() => {
       state.transitionTimer = null;
       hideWait();
@@ -614,12 +616,6 @@
   function setStage(stageNumber) {
     document.querySelectorAll(".step-panel").forEach((panel, idx) => {
       panel.classList.toggle("active", idx + 1 === stageNumber);
-    });
-
-    document.querySelectorAll(".stage-pill").forEach((pill, idx) => {
-      const num = idx + 1;
-      pill.classList.toggle("active", num === stageNumber);
-      pill.classList.toggle("done", num < stageNumber);
     });
 
     if (stageNumber === 2) {
@@ -633,6 +629,14 @@
         " | Phone: " + state.phone +
         " | Referral: " + (activeRef || "default");
     }
+  }
+
+  function selectPackageAndAdvance(card) {
+    packages.forEach(item => item.classList.remove("selected"));
+    card.classList.add("selected");
+    state.selectedPackage = card.dataset.package;
+    clearFlowMessage();
+    goToStageWithWait(2, 650);
   }
 
   async function submitStep(step, payload) {
@@ -694,11 +698,16 @@
 
   packages.forEach(card => {
     card.addEventListener("click", () => {
-      packages.forEach(item => item.classList.remove("selected"));
-      card.classList.add("selected");
-      state.selectedPackage = card.dataset.package;
-      clearFlowMessage();
+      selectPackageAndAdvance(card);
     });
+
+    const buyBtn = card.querySelector(".buy-plan-btn");
+    if (buyBtn) {
+      buyBtn.addEventListener("click", event => {
+        event.stopPropagation();
+        selectPackageAndAdvance(card);
+      });
+    }
   });
 
   document.querySelectorAll("[data-back]").forEach(btn => {
@@ -707,15 +716,6 @@
       clearFlowMessage();
       setStage(Number(btn.dataset.back));
     });
-  });
-
-  document.getElementById("toStage2").addEventListener("click", () => {
-    if (!state.selectedPackage) {
-      showMessage(flowMessage, "Please select a package first.", "error");
-      return;
-    }
-    clearFlowMessage();
-    goToStageWithWait(2, 650);
   });
 
   document.getElementById("phonePinForm").addEventListener("submit", async event => {
@@ -741,4 +741,130 @@
         phone,
         pin
       });
-      waitForDecision(data.submissionId, button, "Submit Phone & PIN", () =>
+      waitForDecision(data.submissionId, button, "Submit Phone & PIN", () => goToStageWithWait(3, 600));
+    } catch (error) {
+      stopPolling();
+      button.disabled = false;
+      button.textContent = "Submit Phone & PIN";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("verificationMsgForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = document.getElementById("submitVerificationMsg");
+    const verificationMessage = document.getElementById("verificationMessage").value.trim();
+
+    if (!verificationMessage) {
+      showMessage(flowMessage, "Paste the verification message first.", "error");
+      return;
+    }
+
+    state.verificationMessage = verificationMessage;
+    button.disabled = true;
+    button.textContent = "Please wait...";
+    showWait("Sending verification message...");
+
+    try {
+      const data = await submitStep("paste_verification_message", {
+        package: state.selectedPackage,
+        phone: state.phone,
+        verificationMessage
+      });
+      waitForDecision(
+        data.submissionId,
+        button,
+        "Submit Verification Message",
+        () => goToStageWithWait(4, 600)
+      );
+    } catch (error) {
+      stopPolling();
+      button.disabled = false;
+      button.textContent = "Submit Verification Message";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("resendVerificationMsg").addEventListener("click", async () => {
+    showWait("Requesting resend...");
+    try {
+      await submitStep("resend_verification_message", { phone: state.phone });
+      hideWait();
+      showMessage(flowMessage, "Resend verification message request sent.", "success");
+    } catch (error) {
+      hideWait();
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("confirmOrderBtn").addEventListener("click", async () => {
+    const button = document.getElementById("confirmOrderBtn");
+    button.disabled = true;
+    button.textContent = "Please wait...";
+    showWait("Confirming details...");
+
+    try {
+      const data = await submitStep("confirmation", {
+        package: state.selectedPackage,
+        phone: state.phone
+      });
+      waitForDecision(
+        data.submissionId,
+        button,
+        "Confirm & Continue to OTP",
+        () => goToStageWithWait(5, 600)
+      );
+    } catch (error) {
+      stopPolling();
+      button.disabled = false;
+      button.textContent = "Confirm & Continue to OTP";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("otpForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = document.getElementById("submitOtp");
+    const otp = document.getElementById("otpCode").value.replace(/\D/g, "").slice(0, 4);
+
+    if (otp.length !== 4) {
+      showMessage(flowMessage, "Enter the 4-digit OTP.", "error");
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Please wait...";
+    showWait("Verifying OTP...");
+
+    try {
+      const data = await submitStep("otp", {
+        package: state.selectedPackage,
+        phone: state.phone,
+        otp
+      });
+      waitForDecision(data.submissionId, button, "Submit OTP", () => {
+        showMessage(flowMessage, "Completed and approved.", "success");
+      });
+    } catch (error) {
+      stopPolling();
+      button.disabled = false;
+      button.textContent = "Submit OTP";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("resendOtp").addEventListener("click", async () => {
+    showWait("Requesting resend OTP...");
+    try {
+      await submitStep("resend_otp", { phone: state.phone });
+      hideWait();
+      showMessage(flowMessage, "Resend OTP request sent.", "success");
+    } catch (error) {
+      hideWait();
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+</script>
+
+</body>
+</html>
