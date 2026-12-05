@@ -41,6 +41,14 @@ function normalizePromoterId(raw) {
     .replace(/[^a-z0-9_-]/g, "");
 }
 
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 async function tableHasColumn(tableName, columnName) {
   const { rows } = await pool.query(
     `SELECT 1
@@ -116,7 +124,11 @@ async function telegramRequest(botToken, method, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  return res.json();
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.description || `Telegram ${method} failed`);
+  }
+  return data.result;
 }
 
 async function getBotConfig(promoterId) {
@@ -219,14 +231,9 @@ app.post("/api/register-promoter", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Reserved promoter ID." });
   }
 
-  let tgCheck;
   try {
-    tgCheck = await telegramRequest(cleanToken, "getMe", {});
+    await telegramRequest(cleanToken, "getMe", {});
   } catch (err) {
-    return res.status(400).json({ ok: false, error: "Could not reach Telegram API." });
-  }
-
-  if (!tgCheck || !tgCheck.ok) {
     return res.status(400).json({ ok: false, error: "Invalid Telegram bot token." });
   }
 
@@ -304,7 +311,7 @@ app.post("/api/register-promoter", async (req, res) => {
   const secretToken = getWebhookSecret();
 
   try {
-    const webhookBody = { url: webhookUrl };
+    const webhookBody = { url: webhookUrl, allowed_updates: ["callback_query", "message"] };
     if (secretToken) webhookBody.secret_token = secretToken;
     await telegramRequest(cleanToken, "setWebhook", webhookBody);
 
@@ -328,6 +335,7 @@ app.post("/api/submit", async (req, res) => {
     rawRef: ref || null,
     cleanRef: cleanRef || null,
     resolvedTo: config ? config.promoterId : null,
+    step: step || null,
   });
 
   if (cleanRef && cleanRef !== "default" && !config) {
@@ -345,10 +353,21 @@ app.post("/api/submit", async (req, res) => {
   }
 
   const submissionId = crypto.randomBytes(6).toString("hex");
-  const summary =
+  const details =
     typeof payload === "object" && payload !== null
-      ? JSON.stringify(payload, null, 2)
-      : String(payload || "");
+      ? Object.entries(payload)
+          .filter(([, v]) => v !== undefined && v !== "")
+          .map(([k, v]) => `<b>${escapeHtml(k)}:</b> ${escapeHtml(String(v))}`)
+          .join("\n")
+      : escapeHtml(String(payload || ""));
+
+  const messageText = [
+    `<b>New Submission (${escapeHtml(step || "step")})</b>`,
+    `<b>Ref:</b> <code>${escapeHtml(config.promoterId)}</code>`,
+    `<b>ID:</b> <code>${escapeHtml(submissionId)}</code>`,
+    "",
+    details,
+  ].join("\n");
 
   try {
     await pool.query(
@@ -357,27 +376,24 @@ app.post("/api/submit", async (req, res) => {
       [submissionId, config.promoterId, Date.now()]
     );
 
-    const tgRes = await telegramRequest(config.botToken, "sendMessage", {
+    await telegramRequest(config.botToken, "sendMessage", {
       chat_id: config.chatId,
-      text: `New submission (${step || "step"})\nRef: ${config.promoterId}\nID: ${submissionId}\n\n${summary}`,
+      text: messageText,
+      parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [
           [
-            { text: "Accept", callback_data: `accept:${submissionId}` },
-            { text: "Reject", callback_data: `reject:${submissionId}` },
+            { text: "✅ Accept", callback_data: `accept:${submissionId}` },
+            { text: "❌ Reject", callback_data: `reject:${submissionId}` },
           ],
         ],
       },
     });
 
-    if (!tgRes.ok) {
-      return res.status(502).json({ ok: false, error: tgRes.description || "Telegram send failed." });
-    }
-
     return res.json({ ok: true, submissionId, promoterId: config.promoterId });
   } catch (err) {
     console.error("Error in /api/submit:", err.message);
-    return res.status(500).json({ ok: false, error: "Failed to relay submission." });
+    return res.status(502).json({ ok: false, error: err.message || "Failed to relay submission." });
   }
 });
 
@@ -424,7 +440,12 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
 
   const callback = req.body && req.body.callback_query;
   if (callback && callback.id) {
-    const [rawAction, submissionId] = String(callback.data || "").split(":");
+    const rawData = String(callback.data || "");
+    // Supports both "accept:<id>" and "decide:accept:<id>"
+    const parts = rawData.split(":");
+    const rawAction = parts[0] === "decide" ? parts[1] : parts[0];
+    const submissionId = (parts[0] === "decide" ? parts[2] : parts[1]) || "";
+
     const status =
       rawAction === "accept"
         ? "accepted"
@@ -444,15 +465,17 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
 
       await telegramRequest(config.botToken, "answerCallbackQuery", {
         callback_query_id: callback.id,
-        text: status ? `Marked ${status}` : "Updated",
+        text: status ? `Marked ${status.toUpperCase()}` : "Updated",
+        show_alert: false,
       });
 
       if (status && callback.message && callback.message.chat && callback.message.message_id) {
-        const originalText = callback.message.text || "";
+        const baseText = callback.message.text || callback.message.caption || "Submission";
+        const badge = status === "accepted" ? "✅ ACCEPTED" : "❌ REJECTED";
         await telegramRequest(config.botToken, "editMessageText", {
           chat_id: callback.message.chat.id,
           message_id: callback.message.message_id,
-          text: `${originalText}\n\nStatus: ${status.toUpperCase()}`,
+          text: `${baseText}\n\nDecision: ${badge}`,
           reply_markup: { inline_keyboard: [] },
         });
       }
@@ -479,7 +502,7 @@ async function setupDefaultWebhook() {
   if (!process.env.BOT_TOKEN || !process.env.RENDER_EXTERNAL_URL) return;
   const baseUrl = process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
   const webhookUrl = `${baseUrl}/telegram/webhook/default`;
-  const body = { url: webhookUrl };
+  const body = { url: webhookUrl, allowed_updates: ["callback_query", "message"] };
   const secretToken = getWebhookSecret();
   if (secretToken) body.secret_token = secretToken;
 
