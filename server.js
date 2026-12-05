@@ -5,9 +5,35 @@ const express = require("express");
 const { Pool } = require("pg");
 
 const app = express();
-const PORT = Number(process.env.PORT) || 10000;
+app.set("trust proxy", 1);
 
-app.use(express.json());
+const PORT = Number(process.env.PORT) || 10000;
+const DATABASE_URL = (process.env.DATABASE_URL || "").trim();
+const APP_BASE_URL = (
+  process.env.APP_BASE_URL ||
+  process.env.RENDER_EXTERNAL_URL ||
+  ""
+).trim().replace(/\/+$/, "");
+
+const ENCRYPTION_KEY = (process.env.BOT_TOKEN_ENCRYPTION_KEY || "").trim();
+const HAS_ENCRYPTION_KEY = /^[a-fA-F0-9]{64}$/.test(ENCRYPTION_KEY);
+
+if (!DATABASE_URL) {
+  console.error("FATAL: DATABASE_URL is missing.");
+  process.exit(1);
+}
+
+if (ENCRYPTION_KEY && !HAS_ENCRYPTION_KEY) {
+  console.error("FATAL: BOT_TOKEN_ENCRYPTION_KEY must contain 64 hexadecimal characters.");
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: process.env.PGSSL !== "false" ? { rejectUnauthorized: false } : false,
+});
+
+app.use(express.json({ limit: "30kb" }));
 
 const publicDir = path.join(__dirname, "public");
 if (fs.existsSync(publicDir)) {
@@ -15,20 +41,55 @@ if (fs.existsSync(publicDir)) {
 }
 app.use(express.static(__dirname));
 
-const useSsl = process.env.PGSSL !== "false";
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: useSsl ? { rejectUnauthorized: false } : false,
-});
+function encrypt(value) {
+  if (!HAS_ENCRYPTION_KEY) return value;
+  const key = Buffer.from(ENCRYPTION_KEY, "hex");
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(String(value), "utf8"),
+    cipher.final(),
+  ]);
+  return [
+    iv.toString("hex"),
+    cipher.getAuthTag().toString("hex"),
+    encrypted.toString("hex"),
+  ].join(":");
+}
 
-function getWebhookSecret() {
-  const raw = String(process.env.WEBHOOK_SECRET || process.env.ADMIN_SECRET || "");
-  return raw.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 256);
+function decrypt(value) {
+  if (!value) return "";
+  const parts = String(value).split(":");
+  if (parts.length !== 3 || !HAS_ENCRYPTION_KEY) {
+    return String(value);
+  }
+  const [ivHex, tagHex, dataHex] = parts;
+  const key = Buffer.from(ENCRYPTION_KEY, "hex");
+  const decipher = crypto.createDecipheriv(
+    "aes-256-gcm",
+    key,
+    Buffer.from(ivHex, "hex")
+  );
+  decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(dataHex, "hex")),
+    decipher.final(),
+  ]).toString("utf8");
+}
+
+function hashSecret(value) {
+  return crypto.createHash("sha256").update(String(value || "")).digest("hex");
+}
+
+function safeEqual(a, b) {
+  const first = Buffer.from(String(a || ""));
+  const second = Buffer.from(String(b || ""));
+  return first.length === second.length && crypto.timingSafeEqual(first, second);
 }
 
 function getBaseUrl(req) {
-  if (process.env.RENDER_EXTERNAL_URL) {
-    return process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
+  if (APP_BASE_URL) {
+    return APP_BASE_URL;
   }
   const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
   const host = req.headers["x-forwarded-host"] || req.get("host");
@@ -84,6 +145,7 @@ async function initDatabase() {
       bot_token TEXT NOT NULL,
       chat_id TEXT NOT NULL,
       invite_code TEXT,
+      webhook_secret_hash TEXT,
       created_at BIGINT
     );
   `);
@@ -112,11 +174,14 @@ async function initDatabase() {
       ADD COLUMN IF NOT EXISTS bot_token TEXT,
       ADD COLUMN IF NOT EXISTS chat_id TEXT,
       ADD COLUMN IF NOT EXISTS invite_code TEXT,
+      ADD COLUMN IF NOT EXISTS webhook_secret_hash TEXT,
       ADD COLUMN IF NOT EXISTS created_at BIGINT;
   `);
+
+  console.log("PostgreSQL tables are ready.");
 }
 
-async function telegramRequest(botToken, method, body) {
+async function telegramRequest(botToken, method, body = {}) {
   const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -135,7 +200,7 @@ async function getBotConfig(promoterId) {
 
   if (key && key !== "default") {
     const { rows } = await pool.query(
-      `SELECT promoter_id, bot_token, chat_id
+      `SELECT promoter_id, bot_token, chat_id, webhook_secret_hash
        FROM promoters
        WHERE lower(btrim(promoter_id)) = $1
           OR regexp_replace(lower(btrim(promoter_id)), '[^a-z0-9_-]', '', 'g') = $2
@@ -146,13 +211,14 @@ async function getBotConfig(promoterId) {
     if (rows.length && rows[0].bot_token && rows[0].chat_id) {
       return {
         promoterId: rows[0].promoter_id,
-        botToken: rows[0].bot_token,
+        botToken: decrypt(rows[0].bot_token),
         chatId: String(rows[0].chat_id),
+        webhookSecretHash: rows[0].webhook_secret_hash || null,
       };
     }
 
     const inviteRows = await pool.query(
-      `SELECT p.promoter_id, p.bot_token, p.chat_id
+      `SELECT p.promoter_id, p.bot_token, p.chat_id, p.webhook_secret_hash
        FROM invites i
        JOIN promoters p
          ON regexp_replace(lower(btrim(p.promoter_id)), '[^a-z0-9_-]', '', 'g')
@@ -166,11 +232,13 @@ async function getBotConfig(promoterId) {
     if (inviteRows.rows.length && inviteRows.rows[0].bot_token && inviteRows.rows[0].chat_id) {
       return {
         promoterId: inviteRows.rows[0].promoter_id,
-        botToken: inviteRows.rows[0].bot_token,
+        botToken: decrypt(inviteRows.rows[0].bot_token),
         chatId: String(inviteRows.rows[0].chat_id),
+        webhookSecretHash: inviteRows.rows[0].webhook_secret_hash || null,
       };
     }
 
+    // Strict isolation: never fall back to admin bot when a specific promoter slug is requested
     return null;
   }
 
@@ -179,11 +247,23 @@ async function getBotConfig(promoterId) {
       promoterId: "default",
       botToken: process.env.BOT_TOKEN,
       chatId: String(process.env.CHAT_ID),
+      webhookSecretHash: process.env.WEBHOOK_SECRET
+        ? hashSecret(process.env.WEBHOOK_SECRET)
+        : null,
     };
   }
 
   return null;
 }
+
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ ok: true, database: "connected" });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: "Database unavailable." });
+  }
+});
 
 app.get("/api/create-invite", async (req, res) => {
   const adminSecret = process.env.ADMIN_SECRET || "";
@@ -246,6 +326,13 @@ app.post("/api/register-promoter", async (req, res) => {
     });
   }
 
+  if (!/^-?\d+$/.test(cleanChatId)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Enter a valid numeric Telegram chat ID.",
+    });
+  }
+
   const key =
     normalizePromoterId(customSlug) ||
     `p_${crypto.randomBytes(4).toString("hex")}`;
@@ -259,6 +346,10 @@ app.post("/api/register-promoter", async (req, res) => {
   } catch (err) {
     return res.status(400).json({ ok: false, error: "Invalid Telegram bot token." });
   }
+
+  const webhookSecret = crypto.randomBytes(32).toString("base64url");
+  const webhookSecretHash = hashSecret(webhookSecret);
+  const encryptedToken = encrypt(cleanToken);
 
   const client = await pool.connect();
   try {
@@ -296,20 +387,20 @@ app.post("/api/register-promoter", async (req, res) => {
     }
 
     const hasIdCol = await tableHasColumn("promoters", "id");
-    const id = crypto.randomUUID();
     const now = Date.now();
 
     if (hasIdCol) {
+      const id = crypto.randomUUID();
       await client.query(
-        `INSERT INTO promoters (id, promoter_id, bot_token, chat_id, invite_code, created_at)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
-        [id, key, cleanToken, cleanChatId, cleanInvite, now]
+        `INSERT INTO promoters (id, promoter_id, bot_token, chat_id, invite_code, webhook_secret_hash, created_at)
+         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
+        [id, key, encryptedToken, cleanChatId, cleanInvite, webhookSecretHash, now]
       );
     } else {
       await client.query(
-        `INSERT INTO promoters (promoter_id, bot_token, chat_id, invite_code, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [key, cleanToken, cleanChatId, cleanInvite, now]
+        `INSERT INTO promoters (promoter_id, bot_token, chat_id, invite_code, webhook_secret_hash, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [key, encryptedToken, cleanChatId, cleanInvite, webhookSecretHash, now]
       );
     }
 
@@ -332,12 +423,13 @@ app.post("/api/register-promoter", async (req, res) => {
   const baseUrl = getBaseUrl(req);
   const shareUrl = `${baseUrl}/?ref=${key}`;
   const webhookUrl = `${baseUrl}/telegram/webhook/${key}`;
-  const secretToken = getWebhookSecret();
 
   try {
-    const webhookBody = { url: webhookUrl, allowed_updates: ["callback_query", "message"] };
-    if (secretToken) webhookBody.secret_token = secretToken;
-    await telegramRequest(cleanToken, "setWebhook", webhookBody);
+    await telegramRequest(cleanToken, "setWebhook", {
+      url: webhookUrl,
+      secret_token: webhookSecret,
+      allowed_updates: ["callback_query", "message"],
+    });
 
     await telegramRequest(cleanToken, "sendMessage", {
       chat_id: cleanChatId,
@@ -488,25 +580,28 @@ app.get("/api/submission-status/:submissionId", async (req, res) => {
 });
 
 app.post("/telegram/webhook/:promoterId", async (req, res) => {
-  const expectedSecret = getWebhookSecret();
-  if (expectedSecret) {
-    const received = String(req.headers["x-telegram-bot-api-secret-token"] || "");
-    const a = Buffer.from(received);
-    const b = Buffer.from(expectedSecret);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      console.warn("Webhook 403 for promoter:", req.params.promoterId);
-      return res.sendStatus(403);
-    }
-  }
-
   const config = await getBotConfig(req.params.promoterId);
   if (!config) {
     console.warn("Webhook 404 - bot config not found for:", req.params.promoterId);
     return res.sendStatus(404);
   }
 
+  if (config.webhookSecretHash) {
+    const suppliedSecret = req.get("X-Telegram-Bot-Api-Secret-Token") || "";
+    if (!safeEqual(hashSecret(suppliedSecret), config.webhookSecretHash)) {
+      console.warn("Webhook 403 for promoter:", config.promoterId);
+      return res.sendStatus(403);
+    }
+  }
+
   const callback = req.body && req.body.callback_query;
   if (callback && callback.id) {
+    const callbackChatId = String(callback.message?.chat?.id || "");
+    if (callbackChatId && callbackChatId !== config.chatId) {
+      console.warn("Webhook 403 - chat_id mismatch for promoter:", config.promoterId);
+      return res.sendStatus(403);
+    }
+
     const rawData = String(callback.data || "");
     const parts = rawData.split(":");
     const rawAction = parts[0] === "decide" ? parts[1] : parts[0];
@@ -582,12 +677,14 @@ app.get("*", (req, res, next) => {
 });
 
 async function setupDefaultWebhook() {
-  if (!process.env.BOT_TOKEN || !process.env.RENDER_EXTERNAL_URL) return;
-  const baseUrl = process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
+  if (!process.env.BOT_TOKEN) return;
+  const baseUrl = APP_BASE_URL;
+  if (!baseUrl) return;
   const webhookUrl = `${baseUrl}/telegram/webhook/default`;
   const body = { url: webhookUrl, allowed_updates: ["callback_query", "message"] };
-  const secretToken = getWebhookSecret();
-  if (secretToken) body.secret_token = secretToken;
+  if (process.env.WEBHOOK_SECRET) {
+    body.secret_token = process.env.WEBHOOK_SECRET;
+  }
 
   try {
     const result = await telegramRequest(process.env.BOT_TOKEN, "setWebhook", body);
