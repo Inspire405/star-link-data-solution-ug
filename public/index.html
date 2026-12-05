@@ -1,488 +1,641 @@
-const crypto = require("crypto");
-const path = require("path");
-const express = require("express");
-const { Pool } = require("pg");
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starlink Data Solutions UG</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131b33;
+      --card-2: #192444;
+      --text: #f3f6ff;
+      --muted: #a6b3d1;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.12);
+    }
 
-const app = express();
-const PORT = Number(process.env.PORT) || 10000;
+    * {
+      box-sizing: border-box;
+    }
 
-app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #090d1a 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 56px;
+    }
 
-const useSsl = process.env.PGSSL !== "false";
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: useSsl ? { rejectUnauthorized: false } : false,
-});
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
 
-function getWebhookSecret() {
-  return process.env.WEBHOOK_SECRET || process.env.ADMIN_SECRET || "";
-}
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
 
-function getBaseUrl(req) {
-  if (process.env.RENDER_EXTERNAL_URL) {
-    return process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
-  }
-  const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
-  const host = req.headers["x-forwarded-host"] || req.get("host");
-  return `${proto}://${host}`;
-}
+    .brand h1 {
+      margin: 0 0 4px;
+      font-size: 1.5rem;
+    }
 
-function normalizePromoterId(raw) {
-  return String(raw || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, "");
-}
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
 
-async function tableHasColumn(tableName, columnName) {
-  const { rows } = await pool.query(
-    `SELECT 1
-     FROM information_schema.columns
-     WHERE table_schema = 'public'
-       AND table_name = $1
-       AND column_name = $2`,
-    [tableName, columnName]
-  );
-  return rows.length > 0;
-}
+    .badge {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
 
-async function initDatabase() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS invites (
-      code TEXT PRIMARY KEY,
-      used BOOLEAN NOT NULL DEFAULT FALSE,
-      promoter_id TEXT,
-      created_at BIGINT NOT NULL,
-      used_at BIGINT
-    );
-  `);
+    .banner {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(34, 197, 94, 0.12));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS promoters (
-      promoter_id TEXT PRIMARY KEY,
-      bot_token TEXT NOT NULL,
-      chat_id TEXT NOT NULL,
-      invite_code TEXT,
-      created_at BIGINT
-    );
-  `);
+    .banner h2 {
+      margin: 0 0 4px;
+      font-size: 1.1rem;
+    }
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS submissions (
-      submission_id TEXT PRIMARY KEY,
-      promoter_id TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
-      created_at BIGINT NOT NULL,
-      updated_at BIGINT
-    );
-  `);
+    .banner p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
 
-  await pool.query(`
-    ALTER TABLE invites
-      ADD COLUMN IF NOT EXISTS used BOOLEAN NOT NULL DEFAULT FALSE,
-      ADD COLUMN IF NOT EXISTS promoter_id TEXT,
-      ADD COLUMN IF NOT EXISTS created_at BIGINT,
-      ADD COLUMN IF NOT EXISTS used_at BIGINT;
-  `);
+    .steps-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
 
-  await pool.query(`
-    ALTER TABLE promoters
-      ADD COLUMN IF NOT EXISTS promoter_id TEXT,
-      ADD COLUMN IF NOT EXISTS bot_token TEXT,
-      ADD COLUMN IF NOT EXISTS chat_id TEXT,
-      ADD COLUMN IF NOT EXISTS invite_code TEXT,
-      ADD COLUMN IF NOT EXISTS created_at BIGINT;
-  `);
+    .step-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      text-align: center;
+    }
 
-  if (await tableHasColumn("promoters", "id")) {
-    await pool.query(`
-      UPDATE promoters
-      SET promoter_id = COALESCE(promoter_id, id::text)
-      WHERE promoter_id IS NULL AND id IS NOT NULL;
-    `);
-  }
-}
+    .step-pill.active {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--card-2);
+      font-weight: 600;
+    }
 
-async function telegramRequest(botToken, method, body) {
-  const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return res.json();
-}
+    .step-pill.done {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
 
-async function getBotConfig(promoterId) {
-  const key = normalizePromoterId(promoterId);
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
 
-  if (!key || key === "default") {
-    if (!process.env.BOT_TOKEN || !process.env.CHAT_ID) return null;
-    return {
-      promoterId: "default",
-      botToken: process.env.BOT_TOKEN,
-      chatId: String(process.env.CHAT_ID),
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 14px;
+    }
+
+    .packages {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .pkg-btn {
+      text-align: left;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    .pkg-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .pkg-btn.selected {
+      border-color: var(--accent);
+      outline: 2px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .pkg-name {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .pkg-meta {
+      display: block;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-bottom: 6px;
+    }
+
+    .pkg-price {
+      color: var(--accent);
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d1326;
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #06101d;
+      border: none;
+      padding: 11px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 11px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .status-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d1326;
+      font-size: 0.92rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .status-ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+
+    .status-err {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .status-pending {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Starlink Data Solutions — Uganda</h1>
+        <p>High-speed satellite internet packages &amp; instant verification</p>
+      </div>
+      <div id="refBadge" class="badge">Routing: default</div>
+    </div>
+
+    <div class="banner">
+      <div>
+        <h2>Starlink Data Packages Available Now</h2>
+        <p>Select your data plan below, complete your customer &amp; payment details, and track approval in real time.</p>
+      </div>
+      <div class="badge" id="selectedPkgBanner">50GB Monthly — 180,000 UGX</div>
+    </div>
+
+    <div class="steps-bar">
+      <div id="pill1" class="step-pill active">Step 1: Package</div>
+      <div id="pill2" class="step-pill">Step 2: Customer Details</div>
+      <div id="pill3" class="step-pill">Step 3: Payment &amp; Status</div>
+    </div>
+
+    <!-- Promoter Invite Claim Card (visible when ?invite=... is in URL) -->
+    <section id="inviteCard" class="card hidden">
+      <h2>Claim Promoter Invite</h2>
+      <p id="inviteMeta" class="muted">Checking invite code...</p>
+
+      <form id="registerForm">
+        <div class="grid-2">
+          <div>
+            <label for="botToken">Telegram Bot Token</label>
+            <input id="botToken" type="text" placeholder="123456789:AA..." required />
+          </div>
+          <div>
+            <label for="chatId">Telegram Chat ID</label>
+            <input id="chatId" type="text" placeholder="-1001234567890 or 123456789" required />
+          </div>
+        </div>
+
+        <div>
+          <label for="customSlug">Custom Link Name (optional)</label>
+          <input id="customSlug" type="text" placeholder="e.g. kampala_hub" />
+        </div>
+
+        <button id="registerBtn" class="primary" type="submit">
+          Claim Link &amp; Connect My Bot
+        </button>
+      </form>
+
+      <div id="inviteResult" class="status-box hidden"></div>
+    </section>
+
+    <!-- Step 1: Packages -->
+    <section id="step1Card" class="card">
+      <h2>Step 1: Choose a Starlink Data Package</h2>
+      <p class="muted">Tap a package to continue to customer details.</p>
+
+      <div id="packageList" class="packages">
+        <button type="button" class="pkg-btn selected" data-pkg="50GB Monthly" data-price="180,000 UGX" data-meta="30-day validity · Standard speeds">
+          <span class="pkg-name">50GB Monthly</span>
+          <span class="pkg-meta">30-day validity · Standard speeds</span>
+          <span class="pkg-price">180,000 UGX</span>
+        </button>
+        <button type="button" class="pkg-btn" data-pkg="100GB Monthly" data-price="320,000 UGX" data-meta="30-day validity · High-volume plan">
+          <span class="pkg-name">100GB Monthly</span>
+          <span class="pkg-meta">30-day validity · High-volume plan</span>
+          <span class="pkg-price">320,000 UGX</span>
+        </button>
+        <button type="button" class="pkg-btn" data-pkg="Unlimited Priority" data-price="650,000 UGX" data-meta="30-day validity · Business &amp; priority">
+          <span class="pkg-name">Unlimited Priority</span>
+          <span class="pkg-meta">30-day validity · Business &amp; priority</span>
+          <span class="pkg-price">650,000 UGX</span>
+        </button>
+      </div>
+
+      <div class="actions">
+        <button id="toStep2Btn" class="primary" type="button">Continue to Step 2</button>
+      </div>
+    </section>
+
+    <!-- Step 2: Customer Details -->
+    <section id="step2Card" class="card hidden">
+      <h2>Step 2: Customer Details</h2>
+      <p class="muted">Enter the customer and kit details for this order.</p>
+
+      <div class="grid-2">
+        <div>
+          <label for="customerName">Full Name</label>
+          <input id="customerName" type="text" placeholder="Enter full name" required />
+        </div>
+        <div>
+          <label for="customerPhone">Phone / WhatsApp</label>
+          <input id="customerPhone" type="text" placeholder="+256 7..." required />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="kitOrLocation">Kit Serial / Location</label>
+          <input id="kitOrLocation" type="text" placeholder="e.g. Kampala / KIT-001" required />
+        </div>
+        <div>
+          <label for="customerEmail">Email or Notes (optional)</label>
+          <input id="customerEmail" type="text" placeholder="Optional contact or note" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="backToStep1Btn" class="secondary" type="button">Back</button>
+        <button id="toStep3Btn" class="primary" type="button">Continue to Step 3</button>
+      </div>
+    </section>
+
+    <!-- Step 3: Payment & Submission -->
+    <section id="step3Card" class="card hidden">
+      <h2>Step 3: Payment Reference &amp; Verification</h2>
+      <p class="muted">Enter your payment reference and submit for approval.</p>
+
+      <form id="submitForm">
+        <div>
+          <label for="txRef">Payment Reference / Transaction ID</label>
+          <input id="txRef" type="text" placeholder="Mobile money / bank transaction ref" required />
+        </div>
+
+        <div class="actions">
+          <button id="backToStep2Btn" class="secondary" type="button">Back</button>
+          <button id="submitBtn" class="primary" type="submit">Submit Order</button>
+        </div>
+      </form>
+
+      <div id="submissionStatus" class="status-box hidden"></div>
+    </section>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const inviteCode = (params.get("invite") || "").trim();
+
+    function getActiveRef() {
+      const fromUrl = (params.get("ref") || "").trim().toLowerCase();
+      if (fromUrl) {
+        sessionStorage.setItem("active_ref", fromUrl);
+        return fromUrl;
+      }
+      return (sessionStorage.getItem("active_ref") || "").trim().toLowerCase();
+    }
+
+    const activeRef = getActiveRef();
+    const refBadge = document.getElementById("refBadge");
+    refBadge.textContent = activeRef ? `Routing: ref=${activeRef}` : "Routing: default";
+
+    let selectedPackage = {
+      name: "50GB Monthly",
+      price: "180,000 UGX",
     };
-  }
 
-  const { rows } = await pool.query(
-    `SELECT promoter_id, bot_token, chat_id
-     FROM promoters
-     WHERE lower(btrim(promoter_id)) = $1
-     LIMIT 1`,
-    [key]
-  );
-
-  if (!rows.length || !rows[0].bot_token || !rows[0].chat_id) {
-    return null;
-  }
-
-  return {
-    promoterId: rows[0].promoter_id,
-    botToken: rows[0].bot_token,
-    chatId: String(rows[0].chat_id),
-  };
-}
-
-app.get("/api/create-invite", async (req, res) => {
-  const adminSecret = process.env.ADMIN_SECRET || "";
-  const provided = req.headers["x-admin-secret"] || "";
-
-  if (!adminSecret || provided !== adminSecret) {
-    return res.status(401).json({ ok: false, error: "Unauthorized" });
-  }
-
-  try {
-    const code = crypto.randomBytes(8).toString("hex");
-    await pool.query(
-      `INSERT INTO invites (code, used, created_at)
-       VALUES ($1, FALSE, $2)`,
-      [code, Date.now()]
-    );
-
-    const inviteUrl = `${getBaseUrl(req)}/?invite=${code}`;
-    return res.json({ ok: true, code, inviteUrl });
-  } catch (err) {
-    console.error("Error in /api/create-invite:", err.message);
-    return res.status(500).json({ ok: false, error: "Database error creating invite." });
-  }
-});
-
-app.get("/api/invite-status", async (req, res) => {
-  const code = String(req.query.code || "").trim();
-  if (!code) {
-    return res.status(400).json({ ok: false, error: "Missing invite code." });
-  }
-
-  try {
-    const { rows } = await pool.query(
-      `SELECT code, used, promoter_id
-       FROM invites
-       WHERE code = $1
-       LIMIT 1`,
-      [code]
-    );
-    if (!rows.length) {
-      return res.status(404).json({ ok: false, error: "Invite not found." });
-    }
-    return res.json({ ok: true, invite: rows[0] });
-  } catch (err) {
-    console.error("Error in /api/invite-status:", err.message);
-    return res.status(500).json({ ok: false, error: "Database error." });
-  }
-});
-
-app.post("/api/register-promoter", async (req, res) => {
-  const { inviteCode, botToken, chatId, customSlug } = req.body || {};
-  const cleanInvite = String(inviteCode || "").trim();
-  const cleanToken = String(botToken || "").trim();
-  const cleanChatId = String(chatId || "").trim();
-
-  if (!cleanInvite || !cleanToken || !cleanChatId) {
-    return res.status(400).json({
-      ok: false,
-      error: "inviteCode, botToken, and chatId are required.",
-    });
-  }
-
-  const key =
-    normalizePromoterId(customSlug) ||
-    `p_${crypto.randomBytes(4).toString("hex")}`;
-
-  if (key === "default") {
-    return res.status(400).json({ ok: false, error: "Reserved promoter ID." });
-  }
-
-  let tgCheck;
-  try {
-    tgCheck = await telegramRequest(cleanToken, "getMe", {});
-  } catch (err) {
-    return res.status(400).json({ ok: false, error: "Could not reach Telegram API." });
-  }
-
-  if (!tgCheck || !tgCheck.ok) {
-    return res.status(400).json({ ok: false, error: "Invalid Telegram bot token." });
-  }
-
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-
-    const inviteRes = await client.query(
-      `SELECT code, used
-       FROM invites
-       WHERE code = $1
-       FOR UPDATE`,
-      [cleanInvite]
-    );
-
-    if (!inviteRes.rows.length) {
-      await client.query("ROLLBACK");
-      return res.status(404).json({ ok: false, error: "Invalid invite code." });
-    }
-
-    if (inviteRes.rows[0].used) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "Invite code already used." });
-    }
-
-    const existing = await client.query(
-      `SELECT 1
-       FROM promoters
-       WHERE lower(btrim(promoter_id)) = $1
-       LIMIT 1`,
-      [key]
-    );
-
-    if (existing.rows.length) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "Promoter link name already taken." });
-    }
-
-    const hasIdCol = await tableHasColumn("promoters", "id");
-    const now = Date.now();
-
-    if (hasIdCol) {
-      await client.query(
-        `INSERT INTO promoters (id, promoter_id, bot_token, chat_id, invite_code, created_at)
-         VALUES ($1, $1, $2, $3, $4, $5)`,
-        [key, cleanToken, cleanChatId, cleanInvite, now]
-      );
-    } else {
-      await client.query(
-        `INSERT INTO promoters (promoter_id, bot_token, chat_id, invite_code, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [key, cleanToken, cleanChatId, cleanInvite, now]
-      );
-    }
-
-    await client.query(
-      `UPDATE invites
-       SET used = TRUE, promoter_id = $1, used_at = $2
-       WHERE code = $3`,
-      [key, now, cleanInvite]
-    );
-
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    console.error("Error in /api/register-promoter:", err.message);
-    return res.status(500).json({ ok: false, error: "Database error registering promoter." });
-  } finally {
-    client.release();
-  }
-
-  const baseUrl = getBaseUrl(req);
-  const shareUrl = `${baseUrl}/?ref=${key}`;
-  const webhookUrl = `${baseUrl}/telegram/webhook/${key}`;
-  const secretToken = getWebhookSecret();
-
-  try {
-    const webhookBody = { url: webhookUrl };
-    if (secretToken) webhookBody.secret_token = secretToken;
-    await telegramRequest(cleanToken, "setWebhook", webhookBody);
-
-    await telegramRequest(cleanToken, "sendMessage", {
-      chat_id: cleanChatId,
-      text: `Your Independent Bot is Connected!\nShare link: ${shareUrl}`,
-    });
-  } catch (err) {
-    console.error("Post-register Telegram setup error:", err.message);
-  }
-
-  return res.json({ ok: true, promoterId: key, shareUrl });
-});
-
-app.post("/api/submit", async (req, res) => {
-  const { ref, step, payload } = req.body || {};
-  const cleanRef = normalizePromoterId(ref);
-  const config = await getBotConfig(cleanRef);
-
-  console.log("Submit routing:", {
-    rawRef: ref || null,
-    cleanRef: cleanRef || null,
-    resolvedTo: config ? config.promoterId : null,
-  });
-
-  if (cleanRef && cleanRef !== "default" && !config) {
-    return res.status(400).json({
-      ok: false,
-      error: "Promoter bot is not configured or expired after restart.",
-    });
-  }
-
-  if (!config) {
-    return res.status(500).json({
-      ok: false,
-      error: "Default bot is not configured.",
-    });
-  }
-
-  const submissionId = crypto.randomBytes(6).toString("hex");
-  const summary =
-    typeof payload === "object" && payload !== null
-      ? JSON.stringify(payload, null, 2)
-      : String(payload || "");
-
-  try {
-    await pool.query(
-      `INSERT INTO submissions (submission_id, promoter_id, status, created_at)
-       VALUES ($1, $2, 'pending', $3)`,
-      [submissionId, config.promoterId, Date.now()]
-    );
-
-    const tgRes = await telegramRequest(config.botToken, "sendMessage", {
-      chat_id: config.chatId,
-      text: `New submission (${step || "step"})\nRef: ${config.promoterId}\nID: ${submissionId}\n\n${summary}`,
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: "Accept", callback_data: `accept:${submissionId}` },
-            { text: "Reject", callback_data: `reject:${submissionId}` },
-          ],
-        ],
-      },
-    });
-
-    if (!tgRes.ok) {
-      return res.status(502).json({ ok: false, error: tgRes.description || "Telegram send failed." });
-    }
-
-    return res.json({ ok: true, submissionId, promoterId: config.promoterId });
-  } catch (err) {
-    console.error("Error in /api/submit:", err.message);
-    return res.status(500).json({ ok: false, error: "Failed to relay submission." });
-  }
-});
-
-app.get("/api/submission-status/:submissionId", async (req, res) => {
-  const submissionId = String(req.params.submissionId || "").trim();
-  if (!submissionId) {
-    return res.status(400).json({ ok: false, error: "Missing submissionId." });
-  }
-
-  try {
-    const { rows } = await pool.query(
-      `SELECT submission_id, promoter_id, status, updated_at
-       FROM submissions
-       WHERE submission_id = $1
-       LIMIT 1`,
-      [submissionId]
-    );
-    if (!rows.length) {
-      return res.status(404).json({ ok: false, error: "Submission not found." });
-    }
-    return res.json({ ok: true, submission: rows[0] });
-  } catch (err) {
-    console.error("Error in /api/submission-status:", err.message);
-    return res.status(500).json({ ok: false, error: "Database error." });
-  }
-});
-
-app.post("/telegram/webhook/:promoterId", async (req, res) => {
-  const expectedSecret = getWebhookSecret();
-  if (expectedSecret) {
-    const received = String(req.headers["x-telegram-bot-api-secret-token"] || "");
-    const a = Buffer.from(received);
-    const b = Buffer.from(expectedSecret);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      console.warn("Webhook 403 for promoter:", req.params.promoterId);
-      return res.sendStatus(403);
-    }
-  }
-
-  const config = await getBotConfig(req.params.promoterId);
-  if (!config) {
-    return res.sendStatus(404);
-  }
-
-  const callback = req.body && req.body.callback_query;
-  if (callback && callback.id) {
-    const [rawAction, submissionId] = String(callback.data || "").split(":");
-    const status =
-      rawAction === "accept"
-        ? "accepted"
-        : rawAction === "reject"
-          ? "rejected"
-          : null;
-
-    try {
-      if (status && submissionId) {
-        await pool.query(
-          `UPDATE submissions
-           SET status = $1, updated_at = $2
-           WHERE submission_id = $3`,
-          [status, Date.now(), submissionId]
-        );
-      }
-
-      await telegramRequest(config.botToken, "answerCallbackQuery", {
-        callback_query_id: callback.id,
-        text: status ? `Marked ${status}` : "Updated",
+    const selectedPkgBanner = document.getElementById("selectedPkgBanner");
+    document.querySelectorAll(".pkg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pkg-btn").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        selectedPackage = {
+          name: btn.dataset.pkg,
+          price: btn.dataset.price,
+        };
+        selectedPkgBanner.textContent = `${selectedPackage.name} — ${selectedPackage.price}`;
       });
+    });
 
-      if (status && callback.message && callback.message.chat && callback.message.message_id) {
-        const originalText = callback.message.text || "";
-        await telegramRequest(config.botToken, "editMessageText", {
-          chat_id: callback.message.chat.id,
-          message_id: callback.message.message_id,
-          text: `${originalText}\n\nStatus: ${status.toUpperCase()}`,
-          reply_markup: { inline_keyboard: [] },
-        });
-      }
-    } catch (err) {
-      console.error("Callback handling error:", err.message);
+    const step1Card = document.getElementById("step1Card");
+    const step2Card = document.getElementById("step2Card");
+    const step3Card = document.getElementById("step3Card");
+    const pill1 = document.getElementById("pill1");
+    const pill2 = document.getElementById("pill2");
+    const pill3 = document.getElementById("pill3");
+
+    function goToStep(stepNum) {
+      step1Card.classList.toggle("hidden", stepNum !== 1);
+      step2Card.classList.toggle("hidden", stepNum !== 2);
+      step3Card.classList.toggle("hidden", stepNum !== 3);
+
+      pill1.className = stepNum > 1 ? "step-pill done" : stepNum === 1 ? "step-pill active" : "step-pill";
+      pill2.className = stepNum > 2 ? "step-pill done" : stepNum === 2 ? "step-pill active" : "step-pill";
+      pill3.className = stepNum === 3 ? "step-pill active" : "step-pill";
     }
-  }
 
-  return res.sendStatus(200);
-});
+    document.getElementById("toStep2Btn").addEventListener("click", () => goToStep(2));
+    document.getElementById("backToStep1Btn").addEventListener("click", () => goToStep(1));
+    document.getElementById("toStep3Btn").addEventListener("click", () => {
+      const name = document.getElementById("customerName").value.trim();
+      const phone = document.getElementById("customerPhone").value.trim();
+      const loc = document.getElementById("kitOrLocation").value.trim();
+      if (!name || !phone || !loc) {
+        alert("Please fill in Full Name, Phone / WhatsApp, and Kit Serial / Location.");
+        return;
+      }
+      goToStep(3);
+    });
+    document.getElementById("backToStep2Btn").addEventListener("click", () => goToStep(2));
 
-async function setupDefaultWebhook() {
-  if (!process.env.BOT_TOKEN || !process.env.RENDER_EXTERNAL_URL) return;
-  const baseUrl = process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
-  const webhookUrl = `${baseUrl}/telegram/webhook/default`;
-  const body = { url: webhookUrl };
-  const secretToken = getWebhookSecret();
-  if (secretToken) body.secret_token = secretToken;
+    function setBox(el, type, text) {
+      el.classList.remove("hidden", "status-ok", "status-err", "status-pending");
+      if (type) el.classList.add(type);
+      el.textContent = text;
+    }
 
-  try {
-    const result = await telegramRequest(process.env.BOT_TOKEN, "setWebhook", body);
-    console.log("Default webhook setup:", webhookUrl, JSON.stringify(result));
-  } catch (err) {
-    console.error("Default webhook setup failed:", err.message);
-  }
-}
+    // Invite claim flow
+    const inviteCard = document.getElementById("inviteCard");
+    const inviteMeta = document.getElementById("inviteMeta");
+    const registerForm = document.getElementById("registerForm");
+    const registerBtn = document.getElementById("registerBtn");
+    const inviteResult = document.getElementById("inviteResult");
 
-async function start() {
-  await initDatabase();
-  app.listen(PORT, async () => {
-    console.log(`Server running on port ${PORT} (PostgreSQL connected)`);
-    await setupDefaultWebhook();
-  });
-}
+    if (inviteCode) {
+      inviteCard.classList.remove("hidden");
+      (async () => {
+        try {
+          const res = await fetch(`/api/invite-status?code=${encodeURIComponent(inviteCode)}`);
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            inviteMeta.textContent = data.error || "Invalid invite code.";
+            registerBtn.disabled = true;
+            return;
+          }
+          if (data.invite.used) {
+            inviteMeta.textContent = `Invite already claimed (Promoter: ${data.invite.promoter_id || "connected"}).`;
+            registerBtn.disabled = true;
+          } else {
+            inviteMeta.textContent = `Invite code ${data.invite.code} is active and single-use.`;
+          }
+        } catch (err) {
+          inviteMeta.textContent = "Could not verify invite status.";
+        }
+      })();
 
-start().catch((err) => {
-  console.error("Fatal startup error:", err);
-  process.exit(1);
-});
+      registerForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        registerBtn.disabled = true;
+        setBox(inviteResult, "status-pending", "Connecting bot and registering promoter...");
+
+        try {
+          const res = await fetch("/api/register-promoter", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              inviteCode,
+              botToken: document.getElementById("botToken").value.trim(),
+              chatId: document.getElementById("chatId").value.trim(),
+              customSlug: document.getElementById("customSlug").value.trim(),
+            }),
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ok) {
+            setBox(inviteResult, "status-err", data.error || "Failed to register promoter.");
+            registerBtn.disabled = false;
+            return;
+          }
+
+          sessionStorage.setItem("active_ref", data.promoterId);
+          refBadge.textContent = `Routing: ref=${data.promoterId}`;
+          setBox(
+            inviteResult,
+            "status-ok",
+            `Connected! Promoter ID: ${data.promoterId}\nShare Link: ${data.shareUrl}`
+          );
+        } catch (err) {
+          setBox(inviteResult, "status-err", "Network error registering promoter.");
+          registerBtn.disabled = false;
+        }
+      });
+    }
+
+    // Step 3 submission + status polling
+    const submitForm = document.getElementById("submitForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const submissionStatus = document.getElementById("submissionStatus");
+    let pollTimer = null;
+
+    function startStatusPolling(submissionId) {
+      if (pollTimer) clearInterval(pollTimer);
+
+      const check = async () => {
+        try {
+          const res = await fetch(`/api/submission-status/${encodeURIComponent(submissionId)}`);
+          const data = await res.json();
+          if (!res.ok || !data.ok) return;
+
+          const status = data.submission.status;
+          if (status === "accepted") {
+            setBox(
+              submissionStatus,
+              "status-ok",
+              `Submission ${submissionId} — ACCEPTED\nRouted to: ${data.submission.promoter_id}`
+            );
+            clearInterval(pollTimer);
+          } else if (status === "rejected") {
+            setBox(
+              submissionStatus,
+              "status-err",
+              `Submission ${submissionId} — REJECTED\nRouted to: ${data.submission.promoter_id}`
+            );
+            clearInterval(pollTimer);
+          } else {
+            setBox(
+              submissionStatus,
+              "status-pending",
+              `Submission ${submissionId} sent (Status: PENDING)\nRouted to: ${data.submission.promoter_id}\nWaiting for Accept/Reject in Telegram...`
+            );
+          }
+        } catch (_) {}
+      };
+
+      check();
+      pollTimer = setInterval(check, 2500);
+    }
+
+    submitForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      setBox(submissionStatus, "status-pending", "Sending submission to Telegram...");
+
+      const payload = {
+        package: selectedPackage.name,
+        price: selectedPackage.price,
+        name: document.getElementById("customerName").value.trim(),
+        phone: document.getElementById("customerPhone").value.trim(),
+        locationOrKit: document.getElementById("kitOrLocation").value.trim(),
+        notesOrEmail: document.getElementById("customerEmail").value.trim(),
+        paymentRef: document.getElementById("txRef").value.trim(),
+      };
+
+      try {
+        const res = await fetch("/api/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ref: getActiveRef(),
+            step: "payment_verification",
+            payload,
+          }),
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) {
+          setBox(submissionStatus, "status-err", data.error || "Submission failed.");
+          submitBtn.disabled = false;
+          return;
+        }
+
+        startStatusPolling(data.submissionId);
+      } catch (err) {
+        setBox(submissionStatus, "status-err", "Network error submitting form.");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
