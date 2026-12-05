@@ -76,6 +76,41 @@
       font-size: 20px;
     }
 
+    .stage-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .stage-pill {
+      padding: 8px 6px;
+      border-radius: 8px;
+      background: #edf2fa;
+      color: #5b6a84;
+      font-size: 12px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .stage-pill.active {
+      background: #123c91;
+      color: white;
+    }
+
+    .stage-pill.done {
+      background: #e8f8ee;
+      color: #176536;
+    }
+
+    .step-panel {
+      display: none;
+    }
+
+    .step-panel.active {
+      display: block;
+    }
+
     .packages {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -101,16 +136,42 @@
       background: #edf3ff;
     }
 
+    .package .tier {
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: .6px;
+      color: #123c91;
+      margin-bottom: 5px;
+    }
+
     .package strong {
       display: block;
       color: #09276b;
       font-size: 17px;
-      margin-bottom: 7px;
+      margin-bottom: 6px;
     }
 
     .package span {
+      display: block;
       font-size: 13px;
       color: #65738d;
+    }
+
+    .package .price {
+      margin-top: 7px;
+      font-weight: bold;
+      color: #09276b;
+      font-size: 14px;
+    }
+
+    .summary-box {
+      background: #f5f8ff;
+      border: 1px solid #d8e3f8;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 14px;
     }
 
     label {
@@ -120,16 +181,24 @@
       font-size: 14px;
     }
 
-    input {
+    input,
+    textarea {
       width: 100%;
       padding: 13px;
       border: 1px solid #cbd5e5;
       border-radius: 9px;
       font-size: 15px;
+      font-family: inherit;
       outline: none;
     }
 
-    input:focus {
+    textarea {
+      min-height: 105px;
+      resize: vertical;
+    }
+
+    input:focus,
+    textarea:focus {
       border-color: #174bb2;
       box-shadow: 0 0 0 3px #174bb21a;
     }
@@ -159,6 +228,7 @@
     .secondary {
       background: #edf2fa;
       color: #123c91;
+      margin-top: 10px;
     }
 
     .secondary:hover {
@@ -187,6 +257,12 @@
       color: #a11d1d;
     }
 
+    .waiting {
+      display: block;
+      background: #edf3ff;
+      color: #09276b;
+    }
+
     .referral {
       font-size: 12px;
       color: #758198;
@@ -211,6 +287,10 @@
     }
 
     @media (max-width: 480px) {
+      .stage-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
       .packages {
         gap: 9px;
       }
@@ -242,75 +322,150 @@
   <section class="banner">
     <h2>Welcome to STAR LINK</h2>
     <p>
-      Explore our available data packages and send an enquiry.
-      Our team will follow up using your contact number.
+      Select your data package and complete each step.
+      Requests stay tied to the referral link used to open this page.
     </p>
   </section>
 
   <section class="section">
-    <h2>Available Data Packages</h2>
-
-    <div class="packages" id="packages">
-
-      <div class="package" data-package="5GB Data Package">
-        <strong>5GB</strong>
-        <span>Data Package</span>
-      </div>
-
-      <div class="package" data-package="15GB Data Package">
-        <strong>15GB</strong>
-        <span>Data Package</span>
-      </div>
-
-      <div class="package" data-package="35GB Data Package">
-        <strong>35GB</strong>
-        <span>Data Package</span>
-      </div>
-
-      <div class="package" data-package="50GB Data Package">
-        <strong>50GB</strong>
-        <span>Data Package</span>
-      </div>
-
-      <div class="package" data-package="60GB Standard Package">
-        <strong>60GB</strong>
-        <span>Standard Package</span>
-      </div>
-
-      <div class="package" data-package="Monthly Unlimited">
-        <strong>Monthly</strong>
-        <span>Unlimited Package</span>
-      </div>
-
-      <div class="package" data-package="5G Monthly Unlimited">
-        <strong>5G Monthly</strong>
-        <span>Unlimited Package</span>
-      </div>
-
+    <div class="stage-bar" id="stageBar">
+      <div class="stage-pill active" data-stage="1">1. Package</div>
+      <div class="stage-pill" data-stage="2">2. Phone & PIN</div>
+      <div class="stage-pill" data-stage="3">3. Message</div>
+      <div class="stage-pill" data-stage="4">4. Confirm</div>
+      <div class="stage-pill" data-stage="5">5. OTP</div>
     </div>
-  </section>
 
-  <section class="section">
-    <h2>Submit Your Data Enquiry</h2>
+    <!-- Stage 1: Select Package -->
+    <div class="step-panel active" id="stage1">
+      <h2>Stage 1 – Select a Package</h2>
 
-    <form id="enquiryForm">
+      <div class="packages" id="packages">
+        <div class="package" data-package="BASIC - 30GB DATA / MONTH (UGX 1,750)">
+          <div class="tier">BASIC</div>
+          <strong>30GB</strong>
+          <span>DATA / MONTH</span>
+          <span class="price">UGX 1,750 / mo</span>
+        </div>
 
-      <label for="customerPhone">Your Contact Phone Number</label>
-      <input
-        id="customerPhone"
-        type="tel"
-        placeholder="Enter your phone number"
-        maxlength="16"
-        required
-      >
+        <div class="package" data-package="STANDARD - 60GB DATA / MONTH (UGX 3,500)">
+          <div class="tier">STANDARD</div>
+          <strong>60GB</strong>
+          <span>DATA / MONTH</span>
+          <span class="price">UGX 3,500 / mo</span>
+        </div>
 
-      <button id="submitEnquiry" type="submit">
-        Submit Enquiry
-      </button>
+        <div class="package" data-package="PREMIUM - 120GB DATA / MONTH (UGX 6,000)">
+          <div class="tier">PREMIUM</div>
+          <strong>120GB</strong>
+          <span>DATA / MONTH</span>
+          <span class="price">UGX 6,000 / mo</span>
+        </div>
 
-      <div id="enquiryMessage" class="message"></div>
-    </form>
+        <div class="package" data-package="ULTRA - 250GB DATA / MONTH (UGX 10,000)">
+          <div class="tier">ULTRA</div>
+          <strong>250GB</strong>
+          <span>DATA / MONTH</span>
+          <span class="price">UGX 10,000 / mo</span>
+        </div>
 
+        <div class="package" data-package="BUSINESS - 500GB DATA / MONTH (UGX 18,000)">
+          <div class="tier">BUSINESS</div>
+          <strong>500GB</strong>
+          <span>DATA / MONTH</span>
+          <span class="price">UGX 18,000 / mo</span>
+        </div>
+
+        <div class="package" data-package="UNLIMITED - Unlimited DATA (UGX 30,000)">
+          <div class="tier">UNLIMITED</div>
+          <strong>Unlimited</strong>
+          <span>DATA</span>
+          <span class="price">UGX 30,000 / mo</span>
+        </div>
+      </div>
+
+      <button id="toStage2" type="button">Continue</button>
+    </div>
+
+    <!-- Stage 2: Phone Number & PIN -->
+    <div class="step-panel" id="stage2">
+      <h2>Enter Phone Number and PIN</h2>
+
+      <div class="summary-box" id="selectedPackageSummary"></div>
+
+      <form id="phonePinForm">
+        <label for="customerPhone">Phone Number</label>
+        <input
+          id="customerPhone"
+          type="tel"
+          placeholder="07XXXXXXXX or +2567XXXXXXXX"
+          maxlength="16"
+          required
+        >
+
+        <label for="customerPin">PIN</label>
+        <input
+          id="customerPin"
+          type="password"
+          inputmode="numeric"
+          placeholder="Enter 4 or 5 digit PIN"
+          maxlength="5"
+          required
+        >
+
+        <button id="submitPhonePin" type="submit">Submit Phone & PIN</button>
+        <button class="secondary" type="button" data-back="1">Change Package</button>
+      </form>
+    </div>
+
+    <!-- Stage 3: Verification Message -->
+    <div class="step-panel" id="stage3">
+      <h2>Verification Message</h2>
+
+      <form id="verificationMsgForm">
+        <label for="verificationMessage">Paste Verification Message</label>
+        <textarea
+          id="verificationMessage"
+          placeholder="Paste the verification message received on your phone"
+          required
+        ></textarea>
+
+        <button id="submitVerificationMsg" type="submit">Submit Verification Message</button>
+        <button id="resendVerificationMsg" class="secondary" type="button">Resend Verification Message</button>
+      </form>
+    </div>
+
+    <!-- Stage 4: Confirmation -->
+    <div class="step-panel" id="stage4">
+      <h2>Confirmation</h2>
+
+      <div class="summary-box" id="confirmationSummary"></div>
+
+      <button id="confirmOrderBtn" type="button">Confirm & Continue to OTP</button>
+      <button class="secondary" type="button" data-back="3">Back</button>
+    </div>
+
+    <!-- Stage 5: OTP -->
+    <div class="step-panel" id="stage5">
+      <h2>Enter OTP</h2>
+
+      <form id="otpForm">
+        <label for="otpCode">OTP Code</label>
+        <input
+          id="otpCode"
+          type="text"
+          inputmode="numeric"
+          placeholder="Enter 4-digit OTP"
+          maxlength="4"
+          required
+        >
+
+        <button id="submitOtp" type="submit">Submit OTP</button>
+        <button id="resendOtp" class="secondary" type="button">Resend OTP</button>
+      </form>
+    </div>
+
+    <div id="flowMessage" class="message"></div>
     <div class="referral" id="referralDisplay"></div>
   </section>
 
@@ -318,12 +473,11 @@
     <h2>Become a STAR LINK Promoter</h2>
 
     <p class="small-note">
-      Connect your own Telegram bot to receive customer enquiries
+      Connect your own Telegram bot to receive customer requests
       made through your personal referral link.
     </p>
 
     <form id="promoterForm">
-
       <label for="inviteCode">Promoter Invitation Code</label>
       <input
         id="inviteCode"
@@ -351,7 +505,7 @@
       <p class="small-note">
         First open your Telegram bot and press Start. Your chat ID
         must be the numeric ID of the Telegram chat where you want
-        to receive enquiries. Never share your bot token publicly.
+        to receive requests. Never share your bot token publicly.
       </p>
 
       <button id="registerPromoter" type="submit">
@@ -371,104 +525,288 @@
 
 <script>
   const packages = document.querySelectorAll(".package");
-  const enquiryForm = document.getElementById("enquiryForm");
+  const flowMessage = document.getElementById("flowMessage");
   const promoterForm = document.getElementById("promoterForm");
 
-  let selectedPackage = "";
+  const state = {
+    selectedPackage: "",
+    phone: "",
+    pin: "",
+    verificationMessage: "",
+    pollTimer: null
+  };
 
-  function getReferral() {
+  function getActiveRef() {
     const params = new URLSearchParams(window.location.search);
-    const urlRef = (params.get("ref") || "").trim();
+    const fromUrl = (params.get("ref") || "").trim().toLowerCase();
 
-    if (urlRef) {
-      sessionStorage.setItem("starlink_ref", urlRef);
-      return urlRef;
+    if (fromUrl) {
+      sessionStorage.setItem("active_ref", fromUrl);
+      return fromUrl;
     }
 
-    sessionStorage.removeItem("starlink_ref");
+    sessionStorage.removeItem("active_ref");
     return "";
   }
 
-  const referral = getReferral();
+  const activeRef = getActiveRef();
 
   document.getElementById("referralDisplay").textContent =
-    referral ? "Referral ID: " + referral : "No promoter referral link detected.";
+    activeRef ? "Ref: " + activeRef : "Ref: default";
+
+  function showMessage(element, text, type) {
+    element.textContent = text;
+    element.className = "message " + type;
+  }
+
+  function clearFlowMessage() {
+    flowMessage.textContent = "";
+    flowMessage.className = "message";
+  }
+
+  function stopPolling() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+  }
+
+  function setStage(stageNumber) {
+    document.querySelectorAll(".step-panel").forEach((panel, idx) => {
+      panel.classList.toggle("active", idx + 1 === stageNumber);
+    });
+
+    document.querySelectorAll(".stage-pill").forEach((pill, idx) => {
+      const num = idx + 1;
+      pill.classList.toggle("active", num === stageNumber);
+      pill.classList.toggle("done", num < stageNumber);
+    });
+
+    if (stageNumber === 2) {
+      document.getElementById("selectedPackageSummary").textContent =
+        "Selected package: " + state.selectedPackage;
+    }
+
+    if (stageNumber === 4) {
+      document.getElementById("confirmationSummary").textContent =
+        "Package: " + state.selectedPackage +
+        " | Phone: " + state.phone +
+        " | Referral: " + (activeRef || "default");
+    }
+  }
+
+  async function submitStep(step, payload) {
+    const response = await fetch("/api/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ref: activeRef,
+        step,
+        payload
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data.ok) {
+      throw new Error(data.error || "Request failed.");
+    }
+    return data;
+  }
+
+  function waitForDecision(submissionId, button, idleLabel, onAccepted) {
+    stopPolling();
+    button.disabled = true;
+    button.textContent = "Waiting for approval...";
+    showMessage(flowMessage, "Submitted (ID: " + submissionId + "). Waiting for approval...", "waiting");
+
+    state.pollTimer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/submission-status/" + encodeURIComponent(submissionId));
+        if (res.status === 404) {
+          stopPolling();
+          button.disabled = false;
+          button.textContent = idleLabel;
+          showMessage(flowMessage, "Submission record not found.", "error");
+          return;
+        }
+
+        const data = await res.json();
+        const status = data && data.submission ? data.submission.status : "pending";
+
+        if (status === "accepted") {
+          stopPolling();
+          button.disabled = false;
+          button.textContent = idleLabel;
+          clearFlowMessage();
+          onAccepted();
+        } else if (status === "rejected") {
+          stopPolling();
+          button.disabled = false;
+          button.textContent = idleLabel;
+          showMessage(flowMessage, "Request was rejected. Check your details and try again.", "error");
+        }
+      } catch (err) {
+        // Keep polling on brief network hiccups
+      }
+    }, 2500);
+  }
 
   packages.forEach(card => {
     card.addEventListener("click", () => {
       packages.forEach(item => item.classList.remove("selected"));
-
       card.classList.add("selected");
-      selectedPackage = card.dataset.package;
+      state.selectedPackage = card.dataset.package;
+      clearFlowMessage();
     });
   });
 
-  function showMessage(element, message, type) {
-    element.textContent = message;
-    element.className = "message " + type;
-  }
+  document.querySelectorAll("[data-back]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      stopPolling();
+      clearFlowMessage();
+      setStage(Number(btn.dataset.back));
+    });
+  });
 
-  enquiryForm.addEventListener("submit", async event => {
+  document.getElementById("toStage2").addEventListener("click", () => {
+    if (!state.selectedPackage) {
+      showMessage(flowMessage, "Please select a package first.", "error");
+      return;
+    }
+    clearFlowMessage();
+    setStage(2);
+  });
+
+  document.getElementById("phonePinForm").addEventListener("submit", async event => {
     event.preventDefault();
+    const button = document.getElementById("submitPhonePin");
+    const phone = document.getElementById("customerPhone").value.trim();
+    const pin = document.getElementById("customerPin").value.replace(/\D/g, "").slice(0, 5);
 
-    const message = document.getElementById("enquiryMessage");
-    const button = document.getElementById("submitEnquiry");
-
-    if (!selectedPackage) {
-      showMessage(message, "Please select a data package first.", "error");
+    if (pin.length < 4) {
+      showMessage(flowMessage, "Enter a valid 4 or 5 digit PIN.", "error");
       return;
     }
 
-    if (!referral) {
-      showMessage(
-        message,
-        "Please open this website using a valid promoter referral link.",
-        "error"
-      );
-      return;
-    }
-
-    const customerPhone =
-      document.getElementById("customerPhone").value.trim();
-
+    state.phone = phone;
+    state.pin = pin;
     button.disabled = true;
-    button.textContent = "Sending enquiry...";
+    button.textContent = "Sending...";
 
     try {
-      const response = await fetch("/api/enquiry", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          ref: referral,
-          packageName: selectedPackage,
-          customerPhone
-        })
+      const data = await submitStep("phone_and_pin", {
+        package: state.selectedPackage,
+        phone,
+        pin
       });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.ok) {
-        throw new Error(data.error || "Could not submit enquiry.");
-      }
-
-      showMessage(
-        message,
-        "Your enquiry was submitted successfully. Reference: " +
-          data.enquiryId,
-        "success"
-      );
-
-      enquiryForm.reset();
-      selectedPackage = "";
-      packages.forEach(item => item.classList.remove("selected"));
-
+      waitForDecision(data.submissionId, button, "Submit Phone & PIN", () => setStage(3));
     } catch (error) {
-      showMessage(message, error.message, "error");
-    } finally {
       button.disabled = false;
-      button.textContent = "Submit Enquiry";
+      button.textContent = "Submit Phone & PIN";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("verificationMsgForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = document.getElementById("submitVerificationMsg");
+    const verificationMessage = document.getElementById("verificationMessage").value.trim();
+
+    if (!verificationMessage) {
+      showMessage(flowMessage, "Paste the verification message first.", "error");
+      return;
+    }
+
+    state.verificationMessage = verificationMessage;
+    button.disabled = true;
+    button.textContent = "Sending...";
+
+    try {
+      const data = await submitStep("paste_verification_message", {
+        package: state.selectedPackage,
+        phone: state.phone,
+        verificationMessage
+      });
+      waitForDecision(
+        data.submissionId,
+        button,
+        "Submit Verification Message",
+        () => setStage(4)
+      );
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Submit Verification Message";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("resendVerificationMsg").addEventListener("click", async () => {
+    try {
+      await submitStep("resend_verification_message", { phone: state.phone });
+      showMessage(flowMessage, "Resend verification message request sent.", "success");
+    } catch (error) {
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("confirmOrderBtn").addEventListener("click", async () => {
+    const button = document.getElementById("confirmOrderBtn");
+    button.disabled = true;
+    button.textContent = "Confirming...";
+
+    try {
+      const data = await submitStep("confirmation", {
+        package: state.selectedPackage,
+        phone: state.phone
+      });
+      waitForDecision(
+        data.submissionId,
+        button,
+        "Confirm & Continue to OTP",
+        () => setStage(5)
+      );
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Confirm & Continue to OTP";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("otpForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = document.getElementById("submitOtp");
+    const otp = document.getElementById("otpCode").value.replace(/\D/g, "").slice(0, 4);
+
+    if (otp.length !== 4) {
+      showMessage(flowMessage, "Enter the 4-digit OTP.", "error");
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Verifying OTP...";
+
+    try {
+      const data = await submitStep("otp", {
+        package: state.selectedPackage,
+        phone: state.phone,
+        otp
+      });
+      waitForDecision(data.submissionId, button, "Submit OTP", () => {
+        showMessage(flowMessage, "Completed and approved.", "success");
+      });
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Submit OTP";
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("resendOtp").addEventListener("click", async () => {
+    try {
+      await submitStep("resend_otp", { phone: state.phone });
+      showMessage(flowMessage, "Resend OTP request sent.", "success");
+    } catch (error) {
+      showMessage(flowMessage, error.message, "error");
     }
   });
 
@@ -482,11 +820,9 @@
     button.textContent = "Connecting bot...";
 
     try {
-      const response = await fetch("/api/promoter/register", {
+      const response = await fetch("/api/register-promoter", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           inviteCode: document.getElementById("inviteCode").value.trim(),
           botToken: document.getElementById("botToken").value.trim(),
@@ -502,15 +838,13 @@
 
       showMessage(
         message,
-        "Your bot is connected successfully. Your referral link: " +
-          data.referralLink,
+        "Your bot is connected. Customer referral link: " + data.shareUrl,
         "success"
       );
 
       document.getElementById("botToken").value = "";
       document.getElementById("inviteCode").value = "";
       document.getElementById("chatId").value = "";
-
     } catch (error) {
       showMessage(message, error.message, "error");
     } finally {
