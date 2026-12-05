@@ -36,10 +36,12 @@ const PUBLIC_URL = (
 ).replace(/\/+$/, "");
 
 const useSsl =
-  process.env.PGSSL === "true" ||
-  (!DATABASE_URL.includes("localhost") &&
-    !DATABASE_URL.includes("127.0.0.1") &&
-    !DATABASE_URL.includes("sslmode=disable"));
+  process.env.PGSSL === "false"
+    ? false
+    : process.env.PGSSL === "true" ||
+      (!DATABASE_URL.includes("localhost") &&
+        !DATABASE_URL.includes("127.0.0.1") &&
+        !DATABASE_URL.includes("sslmode=disable"));
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
@@ -80,6 +82,14 @@ async function initDatabase() {
   `);
 
   await pool.query(`
+    ALTER TABLE invites
+    ADD COLUMN IF NOT EXISTS created_at BIGINT,
+    ADD COLUMN IF NOT EXISTS used BOOLEAN DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS used_at BIGINT,
+    ADD COLUMN IF NOT EXISTS claimed_by_promoter_id TEXT;
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS promoters (
       promoter_id TEXT PRIMARY KEY,
       bot_token TEXT NOT NULL,
@@ -87,6 +97,30 @@ async function initDatabase() {
       invite_code TEXT
     );
   `);
+
+  await pool.query(`
+    ALTER TABLE promoters
+    ADD COLUMN IF NOT EXISTS promoter_id TEXT,
+    ADD COLUMN IF NOT EXISTS bot_token TEXT,
+    ADD COLUMN IF NOT EXISTS chat_id TEXT,
+    ADD COLUMN IF NOT EXISTS invite_code TEXT;
+  `);
+
+  const { rows: cols } = await pool.query(`
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'promoters'
+  `);
+  const colNames = new Set(cols.map((r) => r.column_name));
+  if (colNames.has("id")) {
+    await pool.query(
+      `UPDATE promoters SET promoter_id = id::text WHERE promoter_id IS NULL`
+    );
+  } else if (colNames.has("code")) {
+    await pool.query(
+      `UPDATE promoters SET promoter_id = code::text WHERE promoter_id IS NULL`
+    );
+  }
 
   if (process.env.INVITE_CODES) {
     const codes = process.env.INVITE_CODES.split(",")
@@ -136,7 +170,7 @@ async function getPromoterById(promoterId) {
   const { rows } = await pool.query(
     `SELECT promoter_id, bot_token, chat_id, invite_code
      FROM promoters
-     WHERE promoter_id = $1`,
+     WHERE promoter_id = $1 AND promoter_id IS NOT NULL`,
     [key]
   );
   return rows[0] || null;
@@ -144,7 +178,9 @@ async function getPromoterById(promoterId) {
 
 async function getAllPromoters() {
   const { rows } = await pool.query(
-    `SELECT promoter_id, bot_token, chat_id, invite_code FROM promoters`
+    `SELECT promoter_id, bot_token, chat_id, invite_code
+     FROM promoters
+     WHERE promoter_id IS NOT NULL AND promoter_id <> ''`
   );
   return rows;
 }
@@ -238,19 +274,30 @@ async function registerWebhookForPromoter(key, botToken) {
 
 async function registerAllWebhooks() {
   if (DEFAULT_BOT_TOKEN) {
-    const defaultUrl = `${PUBLIC_URL}/telegram/webhook/default`;
-    const secretToken = getWebhookSecret("default");
-    const payload = secretToken
-      ? { url: defaultUrl, secret_token: secretToken }
-      : { url: defaultUrl };
-    const res = await callTelegram(DEFAULT_BOT_TOKEN, "setWebhook", payload);
-    console.log("Default webhook setup:", defaultUrl, JSON.stringify(res));
+    try {
+      const defaultUrl = `${PUBLIC_URL}/telegram/webhook/default`;
+      const secretToken = getWebhookSecret("default");
+      const payload = secretToken
+        ? { url: defaultUrl, secret_token: secretToken }
+        : { url: defaultUrl };
+      const res = await callTelegram(DEFAULT_BOT_TOKEN, "setWebhook", payload);
+      console.log("Default webhook setup:", defaultUrl, JSON.stringify(res));
+    } catch (err) {
+      console.error("Failed to set default webhook:", err.message);
+    }
   }
 
   const promoters = await getAllPromoters();
   for (const cfg of promoters) {
     if (cfg && cfg.bot_token) {
-      await registerWebhookForPromoter(cfg.promoter_id, cfg.bot_token);
+      try {
+        await registerWebhookForPromoter(cfg.promoter_id, cfg.bot_token);
+      } catch (err) {
+        console.error(
+          `Failed to register webhook for promoter [${cfg.promoter_id}]:`,
+          err.message
+        );
+      }
     }
   }
 }
@@ -642,9 +689,16 @@ app.get("*", (req, res) => {
 });
 
 (async function start() {
-  await initDatabase();
-  app.listen(PORT, async () => {
-    console.log(`Server running on port ${PORT} (PostgreSQL connected)`);
-    await registerAllWebhooks();
-  });
+  try {
+    await initDatabase();
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT} (PostgreSQL connected)`);
+      registerAllWebhooks().catch((err) => {
+        console.error("Failed to register webhooks on startup:", err.message);
+      });
+    });
+  } catch (err) {
+    console.error("FATAL startup error:", err.message);
+    process.exit(1);
+  }
 })();
