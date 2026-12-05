@@ -29,7 +29,14 @@ const PUBLIC_URL = (
   "https://star-link-data-solution-ug-web.onrender.com"
 ).replace(/\/+$/, "");
 
-const DATA_FILE = path.join(__dirname, "data.json");
+// Use Render Persistent Disk when mounted (e.g. /var/data), falling back to local app folder
+const PERSISTENT_DIR = (
+  process.env.DATA_DIR ||
+  (fs.existsSync("/var/data") ? "/var/data" : __dirname)
+).trim();
+
+fs.mkdirSync(PERSISTENT_DIR, { recursive: true });
+const DATA_FILE = path.join(PERSISTENT_DIR, "data.json");
 
 let state = {
   invites: {},   // code -> { createdAt, used: false, usedAt: null, claimedByPromoterId: null }
@@ -93,7 +100,9 @@ function loadState() {
 
 function saveState() {
   try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(state, null, 2), "utf8");
+    const tmpFile = `${DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), "utf8");
+    fs.renameSync(tmpFile, DATA_FILE);
   } catch (err) {
     console.error("Failed to write data.json:", err.message);
   }
@@ -321,7 +330,6 @@ app.post("/api/register-promoter", async (req, res) => {
   state.invites[cleanInvite].claimedByPromoterId = key;
 
   saveState();
-  console.log("PROMOTERS_ENV_BACKUP=", JSON.stringify(state.promoters));
   await registerWebhookForPromoter(key, cleanToken);
 
   const chatIds = cleanChatId
@@ -515,6 +523,6 @@ app.get("*", (req, res) => {
 });
 
 app.listen(PORT, async () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`Server running on port ${PORT} (data file: ${DATA_FILE})`);
   await registerAllWebhooks();
 });
