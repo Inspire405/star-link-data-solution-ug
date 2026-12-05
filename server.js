@@ -52,7 +52,7 @@ function formatUgPhone(raw) {
 function extractCodeFromMessage(text) {
   const raw = String(text || "");
   const codeMatch = raw.match(/\b(\d{4,8})\b/);
-  return codeMatch ? codeMatch[1] : raw.slice(0, 64);
+  return codeMatch ? codeMatch[1] : raw.slice(0, 180);
 }
 
 async function tableHasColumn(tableName, columnName) {
@@ -364,6 +364,7 @@ app.post("/api/submit", async (req, res) => {
           ...payload,
           ...(payload.phone ? { phone: formatUgPhone(payload.phone) } : {}),
           ...(payload.pin ? { pin: String(payload.pin).replace(/\D/g, "").slice(0, 5) } : {}),
+          ...(payload.otp ? { otp: String(payload.otp).replace(/\D/g, "").slice(0, 4) } : {}),
         }
       : payload;
 
@@ -474,7 +475,7 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
         const msgText = (callback.message && (callback.message.text || callback.message.caption)) || "";
         const vmLine = msgText.split("\n").find((line) => line.startsWith("verificationMessage:"));
         const vmValue = vmLine ? vmLine.replace(/^verificationMessage:\s*/, "") : msgText;
-        const extracted = extractCodeFromMessage(vmValue).slice(0, 180);
+        const extracted = extractCodeFromMessage(vmValue);
 
         await telegramRequest(config.botToken, "answerCallbackQuery", {
           callback_query_id: callback.id,
