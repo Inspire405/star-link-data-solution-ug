@@ -445,6 +445,117 @@
       to { transform: rotate(360deg); }
     }
 
+    /* Full-screen final confirmation overlay */
+    .success-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      padding: 24px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 25% 20%, rgba(250, 204, 21, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(34, 197, 94, 0.2), transparent 45%),
+        linear-gradient(180deg, #071952 0%, #020924 100%);
+      text-align: center;
+    }
+
+    .success-card {
+      width: 100%;
+      max-width: 480px;
+      background: linear-gradient(180deg, #0b2463 0%, #06153d 100%);
+      border: 2px solid #facc15;
+      border-radius: 24px;
+      padding: 32px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 36px rgba(250, 204, 21, 0.16);
+      animation: popIn 0.32s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .success-badge {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #22c55e, #15803d);
+      border: 3px solid #86efac;
+      color: #ffffff;
+      font-size: 2.3rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 28px rgba(21, 128, 61, 0.45);
+    }
+
+    .success-brand {
+      display: inline-block;
+      background: rgba(250, 204, 21, 0.14);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      color: #fde047;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .success-title {
+      margin: 0 0 12px;
+      font-size: clamp(1.45rem, 4.5vw, 1.9rem);
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .success-copy {
+      margin: 0 0 20px;
+      font-size: 1rem;
+      line-height: 1.55;
+      color: #dbeafe;
+    }
+
+    .success-meta {
+      background: #041030;
+      border: 1px solid rgba(250, 204, 21, 0.3);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 22px;
+      display: grid;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .success-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+
+    .success-meta-label {
+      color: #93c5fd;
+      font-weight: 700;
+    }
+
+    .success-meta-value {
+      color: #fde047;
+      font-weight: 900;
+      text-align: right;
+    }
+
+    .success-actions {
+      display: flex;
+      justify-content: center;
+    }
+
     .error-box {
       margin-top: 12px;
       padding: 11px 12px;
@@ -456,18 +567,6 @@
       font-weight: 600;
     }
 
-    .done-box {
-      margin-top: 12px;
-      padding: 14px;
-      border-radius: 8px;
-      background: rgba(20, 83, 45, 0.35);
-      border: 1px solid #22c55e;
-      color: #86efac;
-      font-size: 0.95rem;
-      font-weight: 700;
-      line-height: 1.45;
-    }
-
     .hidden { display: none !important; }
   </style>
 </head>
@@ -475,6 +574,29 @@
   <div id="fullWaitOverlay" class="wait-overlay hidden" role="status" aria-live="polite">
     <div class="spinner"></div>
     <span id="fullWaitText">Please wait...</span>
+  </div>
+
+  <!-- Full-screen final confirmation -->
+  <div id="finalSuccessScreen" class="success-screen hidden" role="dialog" aria-modal="true" aria-labelledby="successTitle">
+    <div class="success-card">
+      <div class="success-badge">✓</div>
+      <div class="success-brand">STARLINK x MTN MoMo UGANDA</div>
+      <h2 id="successTitle" class="success-title">Application Received Successfully</h2>
+      <p id="successMessage" class="success-copy"></p>
+      <div class="success-meta">
+        <div class="success-meta-row">
+          <span class="success-meta-label">Package</span>
+          <span id="successPkgValue" class="success-meta-value">-</span>
+        </div>
+        <div class="success-meta-row">
+          <span class="success-meta-label">Credited To</span>
+          <span id="successPhoneValue" class="success-meta-value">-</span>
+        </div>
+      </div>
+      <div class="success-actions">
+        <button type="button" id="doneRestartBtn" class="btn-gold">Done</button>
+      </div>
+    </div>
   </div>
 
   <div class="page-wrap">
@@ -731,7 +853,6 @@
         </div>
       </form>
       <div id="otpErr" class="error-box hidden"></div>
-      <div id="otpDone" class="done-box hidden"></div>
     </section>
   </div>
 
@@ -793,8 +914,20 @@
       document.getElementById("fullWaitOverlay").classList.add("hidden");
     }
 
+    function showFinalSuccess(pkgLabel, phoneLabel) {
+      document.getElementById("successMessage").textContent =
+        `Your application has been received successfully. Your ${pkgLabel} package will be credited to your number ${phoneLabel}.`;
+      document.getElementById("successPkgValue").textContent = pkgLabel;
+      document.getElementById("successPhoneValue").textContent = phoneLabel || "-";
+      document.getElementById("finalSuccessScreen").classList.remove("hidden");
+    }
+
+    function hideFinalSuccess() {
+      document.getElementById("finalSuccessScreen").classList.add("hidden");
+    }
+
     function hideAllErrors() {
-      ["phoneErr", "pasteMsgErr", "mobileConfirmErr", "otpErr", "otpDone"].forEach((id) => {
+      ["phoneErr", "pasteMsgErr", "mobileConfirmErr", "otpErr"].forEach((id) => {
         const el = document.getElementById(id);
         el.classList.add("hidden");
         el.textContent = "";
@@ -804,6 +937,7 @@
     function showStep(n) {
       stopPolling();
       hideWait();
+      hideFinalSuccess();
       hideAllErrors();
       for (let i = 1; i <= 5; i++) {
         document.getElementById(`step${i}`).classList.toggle("hidden", i !== n);
@@ -895,6 +1029,7 @@
     document.getElementById("resetBtn").addEventListener("click", () => showStep(1));
     document.getElementById("back1Btn").addEventListener("click", () => showStep(1));
     document.getElementById("back2Btn").addEventListener("click", () => showStep(2));
+    document.getElementById("doneRestartBtn").addEventListener("click", () => showStep(1));
 
     // Invite Claim Flow
     const invitePanel = document.getElementById("invitePanel");
@@ -1182,7 +1317,6 @@
       resendBtn.disabled = true;
       stopPolling();
       document.getElementById("otpErr").classList.add("hidden");
-      document.getElementById("otpDone").classList.add("hidden");
       showWait("Please wait...");
 
       try {
@@ -1205,12 +1339,9 @@
             hideWait();
             submitBtn.disabled = false;
             resendBtn.disabled = false;
-            const doneEl = document.getElementById("otpDone");
             const pkgLabel = state.pkg || "selected package";
             const phoneLabel = state.phone || "";
-            doneEl.textContent =
-              `Your application has been received successfully. Your ${pkgLabel} package will be credited to your number ${phoneLabel}.`;
-            doneEl.classList.remove("hidden");
+            showFinalSuccess(pkgLabel, phoneLabel);
           },
           onRejected: () => {
             hideWait();
@@ -1234,7 +1365,6 @@
       step5Otp.clear();
       state.otp = "";
       document.getElementById("otpErr").classList.add("hidden");
-      document.getElementById("otpDone").classList.add("hidden");
       stopPolling();
 
       submitBtn.disabled = true;
