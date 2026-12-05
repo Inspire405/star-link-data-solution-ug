@@ -21,8 +21,9 @@ const DEFAULT_CHAT_IDS = (
   .map((id) => id.trim())
   .filter(Boolean);
 
-// Optional admin secret to lock /api/create-invite. Leave empty if the frontend generates invites directly.
+// Set ADMIN_SECRET in environment variables and send it via x-admin-secret header.
 const ADMIN_SECRET = (process.env.ADMIN_SECRET || "").trim();
+const WEBHOOK_SECRET = (process.env.WEBHOOK_SECRET || ADMIN_SECRET || "").trim();
 
 const PUBLIC_URL = (
   process.env.RENDER_EXTERNAL_URL ||
@@ -38,6 +39,12 @@ const PERSISTENT_DIR = (
 fs.mkdirSync(PERSISTENT_DIR, { recursive: true });
 const DATA_FILE = path.join(PERSISTENT_DIR, "data.json");
 
+if (process.env.NODE_ENV === "production" && PERSISTENT_DIR === __dirname) {
+  console.warn(
+    "WARNING: DATA_DIR is using __dirname; invites and promoters will reset on free/ephemeral instances."
+  );
+}
+
 let state = {
   invites: {},   // code -> { createdAt, used: false, usedAt: null, claimedByPromoterId: null }
   promoters: {}  // promoterId -> { botToken, chatId, inviteCode }
@@ -48,6 +55,15 @@ function sanitizeKey(raw = "") {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, "");
+}
+
+function getWebhookSecret(key) {
+  if (!WEBHOOK_SECRET) return undefined;
+  return crypto
+    .createHmac("sha256", WEBHOOK_SECRET)
+    .update(String(key))
+    .digest("hex")
+    .slice(0, 64);
 }
 
 function loadState() {
@@ -77,6 +93,7 @@ function loadState() {
     console.error("Failed to read data.json:", err.message);
   }
 
+  // Keep PROMOTERS unset once persistent disk/DB is active so env values don't overwrite newer keys.
   if (process.env.PROMOTERS) {
     try {
       const envPromoters = JSON.parse(process.env.PROMOTERS);
@@ -114,6 +131,16 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 const sessions = new Map();
+const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+
+setInterval(() => {
+  const cutoff = Date.now() - SESSION_TTL_MS;
+  for (const [id, sess] of sessions.entries()) {
+    if ((sess.updatedAt || 0) < cutoff) {
+      sessions.delete(id);
+    }
+  }
+}, 15 * 60 * 1000).unref();
 
 function escapeHtml(str = "") {
   return String(str)
@@ -178,9 +205,11 @@ async function registerWebhookForPromoter(key, botToken) {
   const cleanKey = sanitizeKey(key);
   if (!cleanKey || !botToken) return null;
   const webhookUrl = `${PUBLIC_URL}/telegram/webhook/${encodeURIComponent(cleanKey)}`;
-  const res = await callTelegram(botToken.trim(), "setWebhook", {
-    url: webhookUrl,
-  });
+  const secretToken = getWebhookSecret(cleanKey);
+  const payload = secretToken
+    ? { url: webhookUrl, secret_token: secretToken }
+    : { url: webhookUrl };
+  const res = await callTelegram(botToken.trim(), "setWebhook", payload);
   console.log(`Promoter [${cleanKey}] webhook setup:`, webhookUrl, JSON.stringify(res));
   return res;
 }
@@ -188,9 +217,11 @@ async function registerWebhookForPromoter(key, botToken) {
 async function registerAllWebhooks() {
   if (DEFAULT_BOT_TOKEN) {
     const defaultUrl = `${PUBLIC_URL}/telegram/webhook/default`;
-    const res = await callTelegram(DEFAULT_BOT_TOKEN, "setWebhook", {
-      url: defaultUrl,
-    });
+    const secretToken = getWebhookSecret("default");
+    const payload = secretToken
+      ? { url: defaultUrl, secret_token: secretToken }
+      : { url: defaultUrl };
+    const res = await callTelegram(DEFAULT_BOT_TOKEN, "setWebhook", payload);
     console.log("Default webhook setup:", defaultUrl, JSON.stringify(res));
   }
 
@@ -236,8 +267,10 @@ async function sendApprovalCard(botConfig, sessionId, step, htmlText, copyCodeTe
 
 // Generate a single-use promoter invite link
 app.get("/api/create-invite", (req, res) => {
-  const secret = String(req.query.secret || "").trim();
-  if (ADMIN_SECRET && secret !== ADMIN_SECRET) {
+  const provided = String(
+    req.headers["x-admin-secret"] || req.query.secret || ""
+  ).trim();
+  if (!ADMIN_SECRET || provided !== ADMIN_SECRET) {
     return res.status(401).json({ ok: false, error: "Unauthorized" });
   }
 
@@ -478,6 +511,12 @@ app.get("/api/status", (req, res) => {
 
 app.post(["/telegram/webhook", "/telegram/webhook/:promoterId"], async (req, res) => {
   const promoterParam = req.params.promoterId || "default";
+  const expectedSecret = getWebhookSecret(promoterParam);
+  const incomingSecret = req.headers["x-telegram-bot-api-secret-token"];
+  if (expectedSecret && incomingSecret !== expectedSecret) {
+    return res.sendStatus(401);
+  }
+
   const callback = req.body?.callback_query;
 
   if (callback && callback.data) {
