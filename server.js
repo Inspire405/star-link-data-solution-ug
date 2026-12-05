@@ -368,6 +368,34 @@ app.post("/api/submit", async (req, res) => {
         }
       : payload;
 
+  const isResendNotice =
+    step === "resend_verification_message" || step === "resend_otp";
+
+  if (isResendNotice) {
+    const phoneLine =
+      normalizedPayload && normalizedPayload.phone
+        ? `Phone: ${normalizedPayload.phone}`
+        : "";
+    const noticeText = [
+      `Resend was requested (${step})`,
+      `Ref: ${config.promoterId}`,
+      phoneLine,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      await telegramRequest(config.botToken, "sendMessage", {
+        chat_id: config.chatId,
+        text: noticeText,
+      });
+      return res.json({ ok: true, resent: true, promoterId: config.promoterId });
+    } catch (err) {
+      console.error("Error sending resend notice:", err.message);
+      return res.status(502).json({ ok: false, error: err.message || "Failed to send resend notice." });
+    }
+  }
+
   const submissionId = crypto.randomBytes(6).toString("hex");
   const lines =
     typeof normalizedPayload === "object" && normalizedPayload !== null
@@ -385,8 +413,7 @@ app.post("/api/submit", async (req, res) => {
     lines,
   ].join("\n");
 
-  const isVerificationMsgStep =
-    step === "paste_verification_message" || step === "resend_verification_message";
+  const isVerificationMsgStep = step === "paste_verification_message";
 
   const keyboardRows = [];
   if (isVerificationMsgStep) {
