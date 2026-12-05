@@ -256,7 +256,6 @@ async function getBotConfig(promoterId) {
       };
     }
 
-    // Strict isolation: never fall back to admin bot when a named promoter slug is requested
     return null;
   }
 
@@ -698,7 +697,7 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
   return res.sendStatus(200);
 });
 
-app.get("*", (req, res, next) => {
+app.get("/{*splat}", (req, res, next) => {
   if (req.path.startsWith("/api/") || req.path.startsWith("/telegram/")) {
     return next();
   }
