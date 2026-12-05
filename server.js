@@ -41,14 +41,6 @@ function normalizePromoterId(raw) {
     .replace(/[^a-z0-9_-]/g, "");
 }
 
-function escapeHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 async function tableHasColumn(tableName, columnName) {
   const { rows } = await pool.query(
     `SELECT 1
@@ -353,20 +345,20 @@ app.post("/api/submit", async (req, res) => {
   }
 
   const submissionId = crypto.randomBytes(6).toString("hex");
-  const details =
+  const lines =
     typeof payload === "object" && payload !== null
       ? Object.entries(payload)
           .filter(([, v]) => v !== undefined && v !== "")
-          .map(([k, v]) => `<b>${escapeHtml(k)}:</b> ${escapeHtml(String(v))}`)
+          .map(([k, v]) => `${k}: ${String(v)}`)
           .join("\n")
-      : escapeHtml(String(payload || ""));
+      : String(payload || "");
 
   const messageText = [
-    `<b>New Submission (${escapeHtml(step || "step")})</b>`,
-    `<b>Ref:</b> <code>${escapeHtml(config.promoterId)}</code>`,
-    `<b>ID:</b> <code>${escapeHtml(submissionId)}</code>`,
+    `New Submission (${step || "step"})`,
+    `Ref: ${config.promoterId}`,
+    `ID: ${submissionId}`,
     "",
-    details,
+    lines,
   ].join("\n");
 
   try {
@@ -379,7 +371,6 @@ app.post("/api/submit", async (req, res) => {
     await telegramRequest(config.botToken, "sendMessage", {
       chat_id: config.chatId,
       text: messageText,
-      parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [
           [
@@ -435,6 +426,7 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
 
   const config = await getBotConfig(req.params.promoterId);
   if (!config) {
+    console.warn("Webhook 404 - bot config not found for:", req.params.promoterId);
     return res.sendStatus(404);
   }
 
@@ -451,6 +443,8 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
         : rawAction === "reject"
           ? "rejected"
           : null;
+
+    console.log("Telegram callback:", { promoterId: config.promoterId, submissionId, status });
 
     try {
       if (status && submissionId) {
