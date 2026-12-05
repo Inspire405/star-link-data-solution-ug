@@ -69,6 +69,16 @@ async function initDatabase() {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS submissions (
+      submission_id TEXT PRIMARY KEY,
+      promoter_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT
+    );
+  `);
+
+  await pool.query(`
     ALTER TABLE invites
       ADD COLUMN IF NOT EXISTS used BOOLEAN NOT NULL DEFAULT FALSE,
       ADD COLUMN IF NOT EXISTS promoter_id TEXT,
@@ -305,12 +315,26 @@ app.post("/api/register-promoter", async (req, res) => {
 
 app.post("/api/submit", async (req, res) => {
   const { ref, step, payload } = req.body || {};
-  const config = await getBotConfig(ref);
+  const cleanRef = normalizePromoterId(ref);
+  const config = await getBotConfig(cleanRef);
 
-  if (!config) {
+  console.log("Submit routing:", {
+    rawRef: ref || null,
+    cleanRef: cleanRef || null,
+    resolvedTo: config ? config.promoterId : null,
+  });
+
+  if (cleanRef && cleanRef !== "default" && !config) {
     return res.status(400).json({
       ok: false,
       error: "Promoter bot is not configured or expired after restart.",
+    });
+  }
+
+  if (!config) {
+    return res.status(500).json({
+      ok: false,
+      error: "Default bot is not configured.",
     });
   }
 
@@ -321,6 +345,12 @@ app.post("/api/submit", async (req, res) => {
       : String(payload || "");
 
   try {
+    await pool.query(
+      `INSERT INTO submissions (submission_id, promoter_id, status, created_at)
+       VALUES ($1, $2, 'pending', $3)`,
+      [submissionId, config.promoterId, Date.now()]
+    );
+
     const tgRes = await telegramRequest(config.botToken, "sendMessage", {
       chat_id: config.chatId,
       text: `New submission (${step || "step"})\nRef: ${config.promoterId}\nID: ${submissionId}\n\n${summary}`,
@@ -345,6 +375,30 @@ app.post("/api/submit", async (req, res) => {
   }
 });
 
+app.get("/api/submission-status/:submissionId", async (req, res) => {
+  const submissionId = String(req.params.submissionId || "").trim();
+  if (!submissionId) {
+    return res.status(400).json({ ok: false, error: "Missing submissionId." });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT submission_id, promoter_id, status, updated_at
+       FROM submissions
+       WHERE submission_id = $1
+       LIMIT 1`,
+      [submissionId]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ ok: false, error: "Submission not found." });
+    }
+    return res.json({ ok: true, submission: rows[0] });
+  } catch (err) {
+    console.error("Error in /api/submission-status:", err.message);
+    return res.status(500).json({ ok: false, error: "Database error." });
+  }
+});
+
 app.post("/telegram/webhook/:promoterId", async (req, res) => {
   const expectedSecret = getWebhookSecret();
   if (expectedSecret) {
@@ -352,6 +406,7 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
     const a = Buffer.from(received);
     const b = Buffer.from(expectedSecret);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      console.warn("Webhook 403 for promoter:", req.params.promoterId);
       return res.sendStatus(403);
     }
   }
@@ -363,14 +418,40 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
 
   const callback = req.body && req.body.callback_query;
   if (callback && callback.id) {
-    const [action, submissionId] = String(callback.data || "").split(":");
+    const [rawAction, submissionId] = String(callback.data || "").split(":");
+    const status =
+      rawAction === "accept"
+        ? "accepted"
+        : rawAction === "reject"
+          ? "rejected"
+          : null;
+
     try {
+      if (status && submissionId) {
+        await pool.query(
+          `UPDATE submissions
+           SET status = $1, updated_at = $2
+           WHERE submission_id = $3`,
+          [status, Date.now(), submissionId]
+        );
+      }
+
       await telegramRequest(config.botToken, "answerCallbackQuery", {
         callback_query_id: callback.id,
-        text: `${action || "updated"} (${submissionId || ""})`,
+        text: status ? `Marked ${status}` : "Updated",
       });
+
+      if (status && callback.message && callback.message.chat && callback.message.message_id) {
+        const originalText = callback.message.text || "";
+        await telegramRequest(config.botToken, "editMessageText", {
+          chat_id: callback.message.chat.id,
+          message_id: callback.message.message_id,
+          text: `${originalText}\n\nStatus: ${status.toUpperCase()}`,
+          reply_markup: { inline_keyboard: [] },
+        });
+      }
     } catch (err) {
-      console.error("Callback answer error:", err.message);
+      console.error("Callback handling error:", err.message);
     }
   }
 
