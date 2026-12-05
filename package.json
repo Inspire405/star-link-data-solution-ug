@@ -1,7 +1,7 @@
 {
   "name": "star-link-data-solution-ug",
   "version": "1.0.0",
-  "description": "STAR LINK DATA SOLUTION UG web application with independent promoter referral routing and Telegram bot webhooks",
+  "description": "STAR LINK DATA SOLUTION UG web app with independent promoter referral links, PostgreSQL persistence, and Telegram bot webhooks",
   "main": "server.js",
   "engines": {
     "node": ">=18.0.0"
