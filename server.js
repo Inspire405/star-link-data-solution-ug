@@ -114,14 +114,6 @@ async function initDatabase() {
       ADD COLUMN IF NOT EXISTS invite_code TEXT,
       ADD COLUMN IF NOT EXISTS created_at BIGINT;
   `);
-
-  if (await tableHasColumn("promoters", "id")) {
-    await pool.query(`
-      UPDATE promoters
-      SET promoter_id = COALESCE(promoter_id, id::text)
-      WHERE promoter_id IS NULL AND id IS NOT NULL;
-    `);
-  }
 }
 
 async function telegramRequest(botToken, method, body) {
@@ -138,6 +130,7 @@ async function telegramRequest(botToken, method, body) {
 }
 
 async function getBotConfig(promoterId) {
+  const raw = String(promoterId || "").trim().toLowerCase();
   const key = normalizePromoterId(promoterId);
 
   if (key && key !== "default") {
@@ -145,8 +138,9 @@ async function getBotConfig(promoterId) {
       `SELECT promoter_id, bot_token, chat_id
        FROM promoters
        WHERE lower(btrim(promoter_id)) = $1
+          OR regexp_replace(lower(btrim(promoter_id)), '[^a-z0-9_-]', '', 'g') = $2
        LIMIT 1`,
-      [key]
+      [raw, key]
     );
 
     if (rows.length && rows[0].bot_token && rows[0].chat_id) {
@@ -160,11 +154,13 @@ async function getBotConfig(promoterId) {
     const inviteRows = await pool.query(
       `SELECT p.promoter_id, p.bot_token, p.chat_id
        FROM invites i
-       JOIN promoters p ON lower(btrim(p.promoter_id)) = lower(btrim(i.promoter_id))
+       JOIN promoters p
+         ON regexp_replace(lower(btrim(p.promoter_id)), '[^a-z0-9_-]', '', 'g')
+          = regexp_replace(lower(btrim(i.promoter_id)), '[^a-z0-9_-]', '', 'g')
        WHERE lower(btrim(i.code)) = $1
-          OR lower(btrim(i.promoter_id)) = $1
+          OR regexp_replace(lower(btrim(i.promoter_id)), '[^a-z0-9_-]', '', 'g') = $2
        LIMIT 1`,
-      [key]
+      [raw, key]
     );
 
     if (inviteRows.rows.length && inviteRows.rows[0].bot_token && inviteRows.rows[0].chat_id) {
@@ -174,11 +170,13 @@ async function getBotConfig(promoterId) {
         chatId: String(inviteRows.rows[0].chat_id),
       };
     }
+
+    return null;
   }
 
   if (process.env.BOT_TOKEN && process.env.CHAT_ID) {
     return {
-      promoterId: key || "default",
+      promoterId: "default",
       botToken: process.env.BOT_TOKEN,
       chatId: String(process.env.CHAT_ID),
     };
@@ -298,13 +296,14 @@ app.post("/api/register-promoter", async (req, res) => {
     }
 
     const hasIdCol = await tableHasColumn("promoters", "id");
+    const id = crypto.randomUUID();
     const now = Date.now();
 
     if (hasIdCol) {
       await client.query(
         `INSERT INTO promoters (id, promoter_id, bot_token, chat_id, invite_code, created_at)
-         VALUES ($1, $1, $2, $3, $4, $5)`,
-        [key, cleanToken, cleanChatId, cleanInvite, now]
+         VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
+        [id, key, cleanToken, cleanChatId, cleanInvite, now]
       );
     } else {
       await client.query(
@@ -364,6 +363,12 @@ app.post("/api/submit", async (req, res) => {
   });
 
   if (!config) {
+    if (cleanRef && cleanRef !== "default") {
+      return res.status(404).json({
+        ok: false,
+        error: `Referral "${cleanRef}" is not linked to a promoter bot.`,
+      });
+    }
     return res.status(500).json({
       ok: false,
       error: "Bot is not configured.",
@@ -535,8 +540,9 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
         await pool.query(
           `UPDATE submissions
            SET status = $1, updated_at = $2
-           WHERE submission_id = $3`,
-          [status, Date.now(), submissionId]
+           WHERE submission_id = $3
+             AND lower(btrim(promoter_id)) = lower(btrim($4))`,
+          [status, Date.now(), submissionId, config.promoterId]
         );
       }
 
