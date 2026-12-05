@@ -49,6 +49,12 @@ function formatUgPhone(raw) {
   return digits ? `+256${digits}` : "";
 }
 
+function extractCodeFromMessage(text) {
+  const raw = String(text || "");
+  const codeMatch = raw.match(/\b(\d{4,8})\b/);
+  return codeMatch ? codeMatch[1] : raw.slice(0, 64);
+}
+
 async function tableHasColumn(tableName, columnName) {
   const { rows } = await pool.query(
     `SELECT 1
@@ -378,6 +384,18 @@ app.post("/api/submit", async (req, res) => {
     lines,
   ].join("\n");
 
+  const isVerificationMsgStep =
+    step === "paste_verification_message" || step === "resend_verification_message";
+
+  const keyboardRows = [];
+  if (isVerificationMsgStep) {
+    keyboardRows.push([{ text: "📋 Copy Code", callback_data: `copy_code:${submissionId}` }]);
+  }
+  keyboardRows.push([
+    { text: "✅ Accept", callback_data: `accept:${submissionId}` },
+    { text: "❌ Reject", callback_data: `reject:${submissionId}` },
+  ]);
+
   try {
     await pool.query(
       `INSERT INTO submissions (submission_id, promoter_id, status, created_at)
@@ -389,12 +407,7 @@ app.post("/api/submit", async (req, res) => {
       chat_id: config.chatId,
       text: messageText,
       reply_markup: {
-        inline_keyboard: [
-          [
-            { text: "✅ Accept", callback_data: `accept:${submissionId}` },
-            { text: "❌ Reject", callback_data: `reject:${submissionId}` },
-          ],
-        ],
+        inline_keyboard: keyboardRows,
       },
     });
 
@@ -454,16 +467,30 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
     const rawAction = parts[0] === "decide" ? parts[1] : parts[0];
     const submissionId = (parts[0] === "decide" ? parts[2] : parts[1]) || "";
 
-    const status =
-      rawAction === "accept"
-        ? "accepted"
-        : rawAction === "reject"
-          ? "rejected"
-          : null;
-
-    console.log("Telegram callback:", { promoterId: config.promoterId, submissionId, status });
+    console.log("Telegram callback:", { promoterId: config.promoterId, submissionId, rawAction });
 
     try {
+      if (rawAction === "copy_code") {
+        const msgText = (callback.message && (callback.message.text || callback.message.caption)) || "";
+        const vmLine = msgText.split("\n").find((line) => line.startsWith("verificationMessage:"));
+        const vmValue = vmLine ? vmLine.replace(/^verificationMessage:\s*/, "") : msgText;
+        const extracted = extractCodeFromMessage(vmValue).slice(0, 180);
+
+        await telegramRequest(config.botToken, "answerCallbackQuery", {
+          callback_query_id: callback.id,
+          text: extracted ? `Code: ${extracted}` : "No code found",
+          show_alert: true,
+        });
+        return res.sendStatus(200);
+      }
+
+      const status =
+        rawAction === "accept"
+          ? "accepted"
+          : rawAction === "reject"
+            ? "rejected"
+            : null;
+
       if (status && submissionId) {
         await pool.query(
           `UPDATE submissions
