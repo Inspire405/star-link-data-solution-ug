@@ -170,48 +170,48 @@
 
     .packages-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-      padding: 0 14px;
-    }
-
-    @media (max-width: 560px) {
-      .packages-grid { grid-template-columns: 1fr; }
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 0 12px;
     }
 
     .pkg-card {
       background: var(--card-bg);
       color: var(--text-dark);
       border-radius: 16px;
-      padding: 10px 12px 14px;
+      padding: 10px 10px 14px;
       border: 3px solid #cbd5e1;
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
+      min-width: 0;
     }
 
     .pkg-header {
       width: 100%;
       color: #fff;
       font-weight: 900;
-      font-size: 1rem;
-      padding: 7px 12px;
+      font-size: clamp(0.78rem, 2.4vw, 1rem);
+      padding: 7px 8px;
       border-radius: 999px;
       box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .pkg-data {
       margin: 10px 0 2px;
-      font-size: 1.75rem;
+      font-size: clamp(1.25rem, 4.5vw, 1.75rem);
       font-weight: 900;
       line-height: 1;
       color: #071433;
     }
 
     .pkg-sub {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 800;
       color: #334155;
       margin-bottom: 10px;
@@ -221,20 +221,20 @@
       width: 100%;
       color: #fff;
       border-radius: 999px;
-      padding: 7px 12px;
+      padding: 7px 8px;
       margin-bottom: 8px;
     }
 
-    .price-main { font-size: 1.25rem; font-weight: 900; line-height: 1.05; }
-    .price-sub { font-size: 0.68rem; font-weight: 800; opacity: 0.95; }
+    .price-main { font-size: clamp(0.95rem, 3.3vw, 1.25rem); font-weight: 900; line-height: 1.05; }
+    .price-sub { font-size: 0.66rem; font-weight: 800; opacity: 0.95; }
 
     .buy-btn {
-      width: 92%;
+      width: 94%;
       color: #fff;
       border: none;
       border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 0.95rem;
+      padding: 8px 10px;
+      font-size: clamp(0.8rem, 2.8vw, 0.95rem);
       font-weight: 800;
       cursor: pointer;
     }
@@ -458,13 +458,14 @@
 
     .done-box {
       margin-top: 12px;
-      padding: 12px;
+      padding: 14px;
       border-radius: 8px;
       background: rgba(20, 83, 45, 0.35);
       border: 1px solid #22c55e;
       color: #86efac;
-      font-size: 0.92rem;
+      font-size: 0.95rem;
       font-weight: 700;
+      line-height: 1.45;
     }
 
     .hidden { display: none !important; }
@@ -1205,7 +1206,10 @@
             submitBtn.disabled = false;
             resendBtn.disabled = false;
             const doneEl = document.getElementById("otpDone");
-            doneEl.textContent = "Confirmed.";
+            const pkgLabel = state.pkg || "selected package";
+            const phoneLabel = state.phone || "";
+            doneEl.textContent =
+              `Your application has been received successfully. Your ${pkgLabel} package will be credited to your number ${phoneLabel}.`;
             doneEl.classList.remove("hidden");
           },
           onRejected: () => {
