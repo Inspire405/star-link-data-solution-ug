@@ -140,40 +140,59 @@ async function telegramRequest(botToken, method, body) {
 async function getBotConfig(promoterId) {
   const key = normalizePromoterId(promoterId);
 
-  if (!key || key === "default") {
-    if (!process.env.BOT_TOKEN || !process.env.CHAT_ID) return null;
+  if (key && key !== "default") {
+    const { rows } = await pool.query(
+      `SELECT promoter_id, bot_token, chat_id
+       FROM promoters
+       WHERE lower(btrim(promoter_id)) = $1
+       LIMIT 1`,
+      [key]
+    );
+
+    if (rows.length && rows[0].bot_token && rows[0].chat_id) {
+      return {
+        promoterId: rows[0].promoter_id,
+        botToken: rows[0].bot_token,
+        chatId: String(rows[0].chat_id),
+      };
+    }
+
+    const inviteRows = await pool.query(
+      `SELECT p.promoter_id, p.bot_token, p.chat_id
+       FROM invites i
+       JOIN promoters p ON lower(btrim(p.promoter_id)) = lower(btrim(i.promoter_id))
+       WHERE lower(btrim(i.code)) = $1
+          OR lower(btrim(i.promoter_id)) = $1
+       LIMIT 1`,
+      [key]
+    );
+
+    if (inviteRows.rows.length && inviteRows.rows[0].bot_token && inviteRows.rows[0].chat_id) {
+      return {
+        promoterId: inviteRows.rows[0].promoter_id,
+        botToken: inviteRows.rows[0].bot_token,
+        chatId: String(inviteRows.rows[0].chat_id),
+      };
+    }
+  }
+
+  if (process.env.BOT_TOKEN && process.env.CHAT_ID) {
     return {
-      promoterId: "default",
+      promoterId: key || "default",
       botToken: process.env.BOT_TOKEN,
       chatId: String(process.env.CHAT_ID),
     };
   }
 
-  const { rows } = await pool.query(
-    `SELECT promoter_id, bot_token, chat_id
-     FROM promoters
-     WHERE lower(btrim(promoter_id)) = $1
-     LIMIT 1`,
-    [key]
-  );
-
-  if (!rows.length || !rows[0].bot_token || !rows[0].chat_id) {
-    return null;
-  }
-
-  return {
-    promoterId: rows[0].promoter_id,
-    botToken: rows[0].bot_token,
-    chatId: String(rows[0].chat_id),
-  };
+  return null;
 }
 
 app.get("/api/create-invite", async (req, res) => {
   const adminSecret = process.env.ADMIN_SECRET || "";
-  const provided = req.headers["x-admin-secret"] || "";
+  const provided = String(req.headers["x-admin-secret"] || req.query.secret || "");
 
   if (!adminSecret || provided !== adminSecret) {
-    return res.status(401).json({ ok: false, error: "Unauthorized" });
+    return res.status(401).json({ ok: false, error: "Invalid secret code." });
   }
 
   try {
@@ -344,17 +363,10 @@ app.post("/api/submit", async (req, res) => {
     step: step || null,
   });
 
-  if (cleanRef && cleanRef !== "default" && !config) {
-    return res.status(400).json({
-      ok: false,
-      error: "Promoter bot is not configured or expired after restart.",
-    });
-  }
-
   if (!config) {
     return res.status(500).json({
       ok: false,
-      error: "Default bot is not configured.",
+      error: "Bot is not configured.",
     });
   }
 
