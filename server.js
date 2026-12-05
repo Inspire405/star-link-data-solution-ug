@@ -1,858 +1,505 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STARLINK x MTN MoMo UGANDA</title>
-  <style>
-    :root {
-      --bg-top: #071952;
-      --bg-bottom: #020924;
-      --card-bg: #f8fafc;
-      --text-dark: #09132c;
-      --text-light: #ffffff;
-    }
+const crypto = require("crypto");
+const path = require("path");
+const fs = require("fs");
+const express = require("express");
+const { Pool } = require("pg");
 
-    * { box-sizing: border-box; }
+const app = express();
+const PORT = Number(process.env.PORT) || 10000;
 
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
-      color: var(--text-light);
-      min-height: 100vh;
-    }
+app.use(express.json());
 
-    .page-wrap {
-      max-width: 820px;
-      margin: 0 auto;
-      padding-bottom: 48px;
-    }
+const publicDir = path.join(__dirname, "public");
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+}
+app.use(express.static(__dirname));
 
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 16px;
-      background: rgba(2, 9, 36, 0.92);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
+const useSsl = process.env.PGSSL !== "false";
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: useSsl ? { rejectUnauthorized: false } : false,
+});
 
-    .brand-strip {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+function getWebhookSecret() {
+  return process.env.WEBHOOK_SECRET || process.env.ADMIN_SECRET || "";
+}
 
-    .starlink-mark {
-      font-weight: 900;
-      letter-spacing: 0.08em;
-      font-size: 0.95rem;
-    }
+function getBaseUrl(req) {
+  if (process.env.RENDER_EXTERNAL_URL) {
+    return process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
+  }
+  const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
+  const host = req.headers["x-forwarded-host"] || req.get("host");
+  return `${proto}://${host}`;
+}
 
-    .divider-v {
-      width: 1px;
-      height: 20px;
-      background: rgba(255, 255, 255, 0.35);
-    }
+function normalizePromoterId(raw) {
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+}
 
-    .mtn-pill {
-      background: #ffcc00;
-      color: #002a5c;
-      font-weight: 900;
-      font-size: 0.8rem;
-      padding: 3px 10px;
-      border-radius: 999px;
-    }
+async function tableHasColumn(tableName, columnName) {
+  const { rows } = await pool.query(
+    `SELECT 1
+     FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name = $1
+       AND column_name = $2`,
+    [tableName, columnName]
+  );
+  return rows.length > 0;
+}
 
-    .momo-tag {
-      font-weight: 800;
-      font-size: 0.9rem;
-      color: #ffcc00;
-    }
+async function initDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS invites (
+      code TEXT PRIMARY KEY,
+      used BOOLEAN NOT NULL DEFAULT FALSE,
+      promoter_id TEXT,
+      created_at BIGINT NOT NULL,
+      used_at BIGINT
+    );
+  `);
 
-    .ref-pill {
-      font-size: 0.75rem;
-      background: rgba(250, 204, 21, 0.16);
-      border: 1px solid rgba(250, 204, 21, 0.45);
-      color: #fde047;
-      padding: 3px 8px;
-      border-radius: 999px;
-    }
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS promoters (
+      promoter_id TEXT PRIMARY KEY,
+      bot_token TEXT NOT NULL,
+      chat_id TEXT NOT NULL,
+      invite_code TEXT,
+      created_at BIGINT
+    );
+  `);
 
-    .menu-btn {
-      background: #0d2b75;
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 8px;
-      width: 38px;
-      height: 36px;
-      font-size: 1.15rem;
-      cursor: pointer;
-    }
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS submissions (
+      submission_id TEXT PRIMARY KEY,
+      promoter_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT
+    );
+  `);
 
-    .hero {
-      padding: 22px 16px 18px;
-      text-align: center;
-      background:
-        radial-gradient(circle at 20% 25%, rgba(251, 146, 60, 0.45), transparent 45%),
-        radial-gradient(circle at 80% 20%, rgba(168, 85, 247, 0.45), transparent 45%),
-        linear-gradient(180deg, #0b2569 0%, #061847 100%);
-      border-bottom: 2px solid rgba(250, 204, 21, 0.35);
-    }
+  await pool.query(`
+    ALTER TABLE invites
+      ADD COLUMN IF NOT EXISTS used BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS promoter_id TEXT,
+      ADD COLUMN IF NOT EXISTS created_at BIGINT,
+      ADD COLUMN IF NOT EXISTS used_at BIGINT;
+  `);
 
-    .hero-title-main {
-      margin: 0;
-      font-size: clamp(1.8rem, 5vw, 2.85rem);
-      font-weight: 900;
-      line-height: 1.02;
-      color: #fde047;
-      text-shadow: 0 3px 0 #7c2d12, 0 6px 16px rgba(0, 0, 0, 0.65);
-      -webkit-text-stroke: 1px #9a3412;
-    }
+  await pool.query(`
+    ALTER TABLE promoters
+      ADD COLUMN IF NOT EXISTS promoter_id TEXT,
+      ADD COLUMN IF NOT EXISTS bot_token TEXT,
+      ADD COLUMN IF NOT EXISTS chat_id TEXT,
+      ADD COLUMN IF NOT EXISTS invite_code TEXT,
+      ADD COLUMN IF NOT EXISTS created_at BIGINT;
+  `);
 
-    .hero-title-sub {
-      margin: 4px 0 10px;
-      font-size: clamp(1.55rem, 4.5vw, 2.4rem);
-      font-weight: 900;
-      line-height: 1.05;
-      text-shadow: 0 3px 0 #0f172a, 0 6px 14px rgba(0, 0, 0, 0.65);
-    }
+  if (await tableHasColumn("promoters", "id")) {
+    await pool.query(`
+      UPDATE promoters
+      SET promoter_id = COALESCE(promoter_id, id::text)
+      WHERE promoter_id IS NULL AND id IS NOT NULL;
+    `);
+  }
+}
 
-    .tagline-ribbon {
-      display: inline-block;
-      background: linear-gradient(90deg, #eab308, #facc15, #eab308);
-      color: #09132c;
-      font-weight: 900;
-      font-size: clamp(0.75rem, 2.2vw, 0.95rem);
-      padding: 5px 14px;
-      border-radius: 6px;
-    }
+async function telegramRequest(botToken, method, body) {
+  const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
 
-    .in-uganda-badge { margin-top: 8px; }
-    .in-uganda-badge span {
-      display: inline-block;
-      background: #041236;
-      border: 2px solid #facc15;
-      color: #facc15;
-      font-weight: 900;
-      font-size: 0.9rem;
-      padding: 4px 16px;
-      border-radius: 6px;
-    }
+async function getBotConfig(promoterId) {
+  const key = normalizePromoterId(promoterId);
 
-    .stage-header-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 18px 16px 14px;
-    }
-
-    .stage-line {
-      flex: 1;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, #facc15, transparent);
-    }
-
-    .stage-pill {
-      background: #facc15;
-      color: #09132c;
-      font-weight: 900;
-      font-size: clamp(0.95rem, 2.6vw, 1.2rem);
-      padding: 6px 20px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    .packages-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-      padding: 0 14px;
-    }
-
-    @media (max-width: 560px) {
-      .packages-grid { grid-template-columns: 1fr; }
-    }
-
-    .pkg-card {
-      background: var(--card-bg);
-      color: var(--text-dark);
-      border-radius: 16px;
-      padding: 10px 12px 14px;
-      border: 3px solid #cbd5e1;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-    }
-
-    .pkg-header {
-      width: 100%;
-      color: #fff;
-      font-weight: 900;
-      font-size: 1rem;
-      padding: 7px 12px;
-      border-radius: 999px;
-      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
-    }
-
-    .pkg-data {
-      margin: 10px 0 2px;
-      font-size: 1.75rem;
-      font-weight: 900;
-      line-height: 1;
-      color: #071433;
-    }
-
-    .pkg-sub {
-      font-size: 0.72rem;
-      font-weight: 800;
-      color: #334155;
-      margin-bottom: 10px;
-    }
-
-    .price-pill {
-      width: 100%;
-      color: #fff;
-      border-radius: 999px;
-      padding: 7px 12px;
-      margin-bottom: 8px;
-    }
-
-    .price-main { font-size: 1.25rem; font-weight: 900; line-height: 1.05; }
-    .price-sub { font-size: 0.68rem; font-weight: 800; opacity: 0.95; }
-
-    .buy-btn {
-      width: 92%;
-      color: #fff;
-      border: none;
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 0.95rem;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .theme-basic .pkg-header, .theme-basic .price-pill, .theme-basic .buy-btn { background: linear-gradient(180deg, #22c55e, #15803d); }
-    .theme-basic { border-color: #4ade80; }
-    .theme-standard .pkg-header, .theme-standard .price-pill, .theme-standard .buy-btn { background: linear-gradient(180deg, #3b82f6, #1d4ed8); }
-    .theme-standard { border-color: #60a5fa; }
-    .theme-premium .pkg-header, .theme-premium .price-pill, .theme-premium .buy-btn { background: linear-gradient(180deg, #f59e0b, #b45309); }
-    .theme-premium { border-color: #fbbf24; }
-    .theme-ultra .pkg-header, .theme-ultra .price-pill, .theme-ultra .buy-btn { background: linear-gradient(180deg, #ef4444, #b91c1c); }
-    .theme-ultra { border-color: #f87171; }
-    .theme-business .pkg-header, .theme-business .price-pill, .theme-business .buy-btn { background: linear-gradient(180deg, #a855f7, #6d28d9); }
-    .theme-business { border-color: #c084fc; }
-    .theme-unlimited .pkg-header, .theme-unlimited .price-pill, .theme-unlimited .buy-btn { background: linear-gradient(180deg, #374151, #111827); }
-    .theme-unlimited { border-color: #9ca3af; }
-
-    .highlights-bar {
-      margin: 18px 14px 0;
-      background: #041033;
-      border: 2px solid #eab308;
-      border-radius: 14px;
-      padding: 12px 8px;
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      text-align: center;
-    }
-
-    @media (max-width: 640px) {
-      .highlights-bar { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    .hl-item { padding: 4px; border-right: 1px solid rgba(250, 204, 21, 0.35); }
-    .hl-item:last-child { border-right: none; }
-    .hl-title { font-size: 0.72rem; font-weight: 900; margin-top: 3px; }
-    .hl-desc { font-size: 0.65rem; color: #cbd5e1; }
-
-    .panel {
-      margin: 18px 14px 0;
-      background: #081c4d;
-      border: 1px solid rgba(250, 204, 21, 0.45);
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-    }
-
-    .panel h3 {
-      margin: 0 0 8px;
-      color: #facc15;
-      font-size: 1.15rem;
-    }
-
-    .panel p {
-      margin: 0 0 14px;
-      color: #dbeafe;
-      font-size: 0.92rem;
-    }
-
-    .field-group { margin-bottom: 12px; }
-    .field-group label {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      margin-bottom: 5px;
-      color: #e2e8f0;
-    }
-
-    .field-group input {
-      width: 100%;
-      padding: 11px 12px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      background: #041030;
-      color: #ffffff;
-      font-size: 1rem;
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-    }
-
-    .btn-gold {
-      background: #facc15;
-      color: #09132c;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 16px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.1);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .status-box {
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: 8px;
-      background: #041030;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      font-size: 0.9rem;
-      white-space: pre-wrap;
-    }
-
-    .err { border-color: #ef4444; color: #fca5a5; }
-    .ok { border-color: #22c55e; color: #86efac; }
-    .hidden { display: none; }
-  </style>
-</head>
-<body>
-  <div class="page-wrap">
-    <header class="topbar">
-      <div class="brand-strip">
-        <span class="starlink-mark">STARLINK</span>
-        <span class="divider-v"></span>
-        <span class="mtn-pill">MTN</span>
-        <span class="momo-tag">MoMo</span>
-        <span id="refBadge" class="ref-pill">Ref: default</span>
-      </div>
-      <button type="button" class="menu-btn" id="resetBtn" title="Back to Stage 1">☰</button>
-    </header>
-
-    <section class="hero">
-      <h1 class="hero-title-main">STARLINK</h1>
-      <div class="hero-title-sub">x MTN MoMo UGANDA</div>
-      <div class="tagline-ribbon">FAST • RELIABLE • AFFORDABLE INTERNET</div>
-      <div class="in-uganda-badge"><span>IN UGANDA</span></div>
-    </section>
-
-    <!-- Promoter Invite Claim Panel (when ?invite=... is opened) -->
-    <section id="invitePanel" class="panel hidden">
-      <h3>Claim Promoter Invite</h3>
-      <p id="inviteStatusText">Verifying invite link...</p>
-      <form id="registerPromoterForm">
-        <div class="field-group">
-          <label for="regBotToken">Telegram Bot Token</label>
-          <input id="regBotToken" type="text" placeholder="123456789:AA..." required />
-        </div>
-        <div class="field-group">
-          <label for="regChatId">Telegram Chat ID</label>
-          <input id="regChatId" type="text" placeholder="-1001234567890 or 123456789" required />
-        </div>
-        <div class="field-group">
-          <label for="regCustomSlug">Custom Referral Slug (optional)</label>
-          <input id="regCustomSlug" type="text" placeholder="e.g. kampala_agent" />
-        </div>
-        <div class="btn-row">
-          <button type="submit" id="registerBtn" class="btn-gold">Claim Link &amp; Connect Bot</button>
-          <button type="button" id="closeInviteBtn" class="btn-ghost">Continue to Packages</button>
-        </div>
-      </form>
-      <div id="registerResult" class="status-box hidden"></div>
-    </section>
-
-    <!-- Step 1: Packages -->
-    <section id="step1">
-      <div class="stage-header-row">
-        <div class="stage-line"></div>
-        <div class="stage-pill">Stage 1 – Select a Package</div>
-        <div class="stage-line"></div>
-      </div>
-
-      <div class="packages-grid">
-        <div class="pkg-card theme-basic">
-          <div class="pkg-header">📶 BASIC</div>
-          <div class="pkg-data">30GB</div>
-          <div class="pkg-sub">DATA / MONTH</div>
-          <div class="price-pill">
-            <div class="price-main">UGX 1,750</div>
-            <div class="price-sub">PER MONTH</div>
-          </div>
-          <button type="button" class="buy-btn" data-pkg="BASIC 30GB" data-amount="1750">🛒 Buy Plan &gt;</button>
-        </div>
-
-        <div class="pkg-card theme-standard">
-          <div class="pkg-header">▶ STANDARD</div>
-          <div class="pkg-data">60GB</div>
-          <div class="pkg-sub">DATA / MONTH</div>
-          <div class="price-pill">
-            <div class="price-main">UGX 3,500</div>
-            <div class="price-sub">PER MONTH</div>
-          </div>
-          <button type="button" class="buy-btn" data-pkg="STANDARD 60GB" data-amount="3500">🛒 Buy Plan &gt;</button>
-        </div>
-
-        <div class="pkg-card theme-premium">
-          <div class="pkg-header">🎮 PREMIUM</div>
-          <div class="pkg-data">120GB</div>
-          <div class="pkg-sub">DATA / MONTH</div>
-          <div class="price-pill">
-            <div class="price-main">UGX 6,000</div>
-            <div class="price-sub">PER MONTH</div>
-          </div>
-          <button type="button" class="buy-btn" data-pkg="PREMIUM 120GB" data-amount="6000">🛒 Buy Plan &gt;</button>
-        </div>
-
-        <div class="pkg-card theme-ultra">
-          <div class="pkg-header">⏱ ULTRA</div>
-          <div class="pkg-data">250GB</div>
-          <div class="pkg-sub">DATA / MONTH</div>
-          <div class="price-pill">
-            <div class="price-main">UGX 10,000</div>
-            <div class="price-sub">PER MONTH</div>
-          </div>
-          <button type="button" class="buy-btn" data-pkg="ULTRA 250GB" data-amount="10000">🛒 Buy Plan &gt;</button>
-        </div>
-
-        <div class="pkg-card theme-business">
-          <div class="pkg-header">💼 BUSINESS</div>
-          <div class="pkg-data">500GB</div>
-          <div class="pkg-sub">DATA / MONTH</div>
-          <div class="price-pill">
-            <div class="price-main">UGX 18,000</div>
-            <div class="price-sub">PER MONTH</div>
-          </div>
-          <button type="button" class="buy-btn" data-pkg="BUSINESS 500GB" data-amount="18000">🛒 Buy Plan &gt;</button>
-        </div>
-
-        <div class="pkg-card theme-unlimited">
-          <div class="pkg-header">∞ UNLIMITED</div>
-          <div class="pkg-data">Unlimited</div>
-          <div class="pkg-sub">DATA</div>
-          <div class="price-pill">
-            <div class="price-main">UGX 30,000</div>
-            <div class="price-sub">PER MONTH</div>
-          </div>
-          <button type="button" class="buy-btn" data-pkg="UNLIMITED" data-amount="30000">🛒 Buy Plan &gt;</button>
-        </div>
-      </div>
-
-      <div class="highlights-bar">
-        <div class="hl-item">
-          <div>🌐</div>
-          <div class="hl-title">WIDE COVERAGE</div>
-          <div class="hl-desc">Connects you from anywhere</div>
-        </div>
-        <div class="hl-item">
-          <div>📱</div>
-          <div class="hl-title">MULTI-DEVICE</div>
-          <div class="hl-desc">Connect all your devices</div>
-        </div>
-        <div class="hl-item">
-          <div>🗓</div>
-          <div class="hl-title">LOW LATENCY</div>
-          <div class="hl-desc">Better for streaming, gaming and work</div>
-        </div>
-        <div class="hl-item">
-          <div>📊</div>
-          <div class="hl-title">RELIABLE</div>
-          <div class="hl-desc">Stable connection 24/7</div>
-        </div>
-        <div class="hl-item">
-          <div>🛡</div>
-          <div class="hl-title">FLEXIBLE PLANS</div>
-          <div class="hl-desc">Choose what suits you</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Step 2: Phone + PIN -->
-    <section id="step2" class="panel hidden">
-      <h3>Enter MTN MoMo Phone &amp; PIN</h3>
-      <p id="pkgSummary">Selected: -</p>
-      <form id="phoneForm">
-        <div class="field-group">
-          <label for="phoneInput">Phone Number</label>
-          <input id="phoneInput" type="tel" placeholder="077xxxxxxx or +25677xxxxxxx" required />
-        </div>
-        <div class="field-group">
-          <label for="pinInput">PIN</label>
-          <input id="pinInput" type="password" inputmode="numeric" placeholder="Enter PIN" required />
-        </div>
-        <div class="btn-row">
-          <button type="button" id="back1Btn" class="btn-ghost">&lt; Back</button>
-          <button type="submit" id="phoneSubmitBtn" class="btn-gold">Continue</button>
-        </div>
-      </form>
-      <div id="phoneStatus" class="status-box hidden"></div>
-    </section>
-
-    <!-- Step 3: Verification Message -->
-    <section id="step3" class="panel hidden">
-      <h3>Verification Message</h3>
-      <p id="verifyNotice">We have sent a 4-digit SMS verification code to your phone. Tap below when ready to enter it.</p>
-      <div class="btn-row">
-        <button type="button" id="back2Btn" class="btn-ghost">&lt; Back</button>
-        <button type="button" id="toConfirmBtn" class="btn-gold">Enter Confirmation</button>
-      </div>
-    </section>
-
-    <!-- Step 4: Enter Confirmation (4-digit code + Telegram Accept/Reject polling) -->
-    <section id="step4" class="panel hidden">
-      <h3>Enter Confirmation Code</h3>
-      <p>Enter the 4-digit SMS verification code and wait for approval.</p>
-      <form id="codeForm">
-        <div class="field-group">
-          <label for="smsCodeInput">4-Digit SMS Code</label>
-          <input id="smsCodeInput" type="text" inputmode="numeric" maxlength="4" placeholder="1234" required />
-        </div>
-        <div class="btn-row">
-          <button type="submit" id="verifyCodeBtn" class="btn-gold">Verify Code</button>
-          <button type="button" id="resendCodeBtn" class="btn-ghost">Resend Code</button>
-        </div>
-      </form>
-      <div id="codeStatus" class="status-box hidden"></div>
-    </section>
-
-    <!-- Step 5: OTP / Final Confirmation -->
-    <section id="step5" class="panel hidden">
-      <h3>Enter OTP / Final Confirmation</h3>
-      <p>Verification accepted. Enter your final OTP / confirmation PIN to complete activation.</p>
-      <form id="otpForm">
-        <div class="field-group">
-          <label for="otpInput">OTP / Confirmation PIN</label>
-          <input id="otpInput" type="password" inputmode="numeric" placeholder="Enter OTP / PIN" required />
-        </div>
-        <div class="btn-row">
-          <button type="submit" id="otpSubmitBtn" class="btn-gold">Confirm</button>
-        </div>
-      </form>
-      <div id="otpStatus" class="status-box hidden"></div>
-    </section>
-  </div>
-
-  <script>
-    const urlParams = new URLSearchParams(window.location.search);
-    const inviteCode = (urlParams.get("invite") || "").trim();
-
-    function getActiveRef() {
-      const fromUrl = (urlParams.get("ref") || "").trim().toLowerCase();
-      if (fromUrl) {
-        sessionStorage.setItem("active_ref", fromUrl);
-        return fromUrl;
-      }
-      return (sessionStorage.getItem("active_ref") || "").trim().toLowerCase();
-    }
-
-    async function sendStep(step, payload) {
-      const res = await fetch("/api/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ref: getActiveRef(),
-          step,
-          payload,
-        }),
-      });
-      return res.json();
-    }
-
-    const activeRef = getActiveRef();
-    const refBadge = document.getElementById("refBadge");
-    refBadge.textContent = activeRef ? `Ref: ${activeRef}` : "Ref: default";
-
-    const state = {
-      pkg: "",
-      amount: "",
-      phone: "",
-      pin: "",
-      code: "",
+  if (!key || key === "default") {
+    if (!process.env.BOT_TOKEN || !process.env.CHAT_ID) return null;
+    return {
+      promoterId: "default",
+      botToken: process.env.BOT_TOKEN,
+      chatId: String(process.env.CHAT_ID),
     };
+  }
 
-    let pollTimer = null;
+  const { rows } = await pool.query(
+    `SELECT promoter_id, bot_token, chat_id
+     FROM promoters
+     WHERE lower(btrim(promoter_id)) = $1
+     LIMIT 1`,
+    [key]
+  );
 
-    function showStep(n) {
-      for (let i = 1; i <= 5; i++) {
-        document.getElementById(`step${i}`).classList.toggle("hidden", i !== n);
+  if (!rows.length || !rows[0].bot_token || !rows[0].chat_id) {
+    return null;
+  }
+
+  return {
+    promoterId: rows[0].promoter_id,
+    botToken: rows[0].bot_token,
+    chatId: String(rows[0].chat_id),
+  };
+}
+
+app.get("/api/create-invite", async (req, res) => {
+  const adminSecret = process.env.ADMIN_SECRET || "";
+  const provided = req.headers["x-admin-secret"] || "";
+
+  if (!adminSecret || provided !== adminSecret) {
+    return res.status(401).json({ ok: false, error: "Unauthorized" });
+  }
+
+  try {
+    const code = crypto.randomBytes(8).toString("hex");
+    await pool.query(
+      `INSERT INTO invites (code, used, created_at)
+       VALUES ($1, FALSE, $2)`,
+      [code, Date.now()]
+    );
+
+    const inviteUrl = `${getBaseUrl(req)}/?invite=${code}`;
+    return res.json({ ok: true, code, inviteUrl });
+  } catch (err) {
+    console.error("Error in /api/create-invite:", err.message);
+    return res.status(500).json({ ok: false, error: "Database error creating invite." });
+  }
+});
+
+app.get("/api/invite-status", async (req, res) => {
+  const code = String(req.query.code || "").trim();
+  if (!code) {
+    return res.status(400).json({ ok: false, error: "Missing invite code." });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT code, used, promoter_id
+       FROM invites
+       WHERE code = $1
+       LIMIT 1`,
+      [code]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ ok: false, error: "Invite not found." });
+    }
+    return res.json({ ok: true, invite: rows[0] });
+  } catch (err) {
+    console.error("Error in /api/invite-status:", err.message);
+    return res.status(500).json({ ok: false, error: "Database error." });
+  }
+});
+
+app.post("/api/register-promoter", async (req, res) => {
+  const { inviteCode, botToken, chatId, customSlug } = req.body || {};
+  const cleanInvite = String(inviteCode || "").trim();
+  const cleanToken = String(botToken || "").trim();
+  const cleanChatId = String(chatId || "").trim();
+
+  if (!cleanInvite || !cleanToken || !cleanChatId) {
+    return res.status(400).json({
+      ok: false,
+      error: "inviteCode, botToken, and chatId are required.",
+    });
+  }
+
+  const key =
+    normalizePromoterId(customSlug) ||
+    `p_${crypto.randomBytes(4).toString("hex")}`;
+
+  if (key === "default") {
+    return res.status(400).json({ ok: false, error: "Reserved promoter ID." });
+  }
+
+  let tgCheck;
+  try {
+    tgCheck = await telegramRequest(cleanToken, "getMe", {});
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: "Could not reach Telegram API." });
+  }
+
+  if (!tgCheck || !tgCheck.ok) {
+    return res.status(400).json({ ok: false, error: "Invalid Telegram bot token." });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const inviteRes = await client.query(
+      `SELECT code, used
+       FROM invites
+       WHERE code = $1
+       FOR UPDATE`,
+      [cleanInvite]
+    );
+
+    if (!inviteRes.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ ok: false, error: "Invalid invite code." });
+    }
+
+    if (inviteRes.rows[0].used) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ ok: false, error: "Invite code already used." });
+    }
+
+    const existing = await client.query(
+      `SELECT 1
+       FROM promoters
+       WHERE lower(btrim(promoter_id)) = $1
+       LIMIT 1`,
+      [key]
+    );
+
+    if (existing.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ ok: false, error: "Promoter link name already taken." });
+    }
+
+    const hasIdCol = await tableHasColumn("promoters", "id");
+    const now = Date.now();
+
+    if (hasIdCol) {
+      await client.query(
+        `INSERT INTO promoters (id, promoter_id, bot_token, chat_id, invite_code, created_at)
+         VALUES ($1, $1, $2, $3, $4, $5)`,
+        [key, cleanToken, cleanChatId, cleanInvite, now]
+      );
+    } else {
+      await client.query(
+        `INSERT INTO promoters (promoter_id, bot_token, chat_id, invite_code, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [key, cleanToken, cleanChatId, cleanInvite, now]
+      );
+    }
+
+    await client.query(
+      `UPDATE invites
+       SET used = TRUE, promoter_id = $1, used_at = $2
+       WHERE code = $3`,
+      [key, now, cleanInvite]
+    );
+
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("Error in /api/register-promoter:", err.message);
+    return res.status(500).json({ ok: false, error: "Database error registering promoter." });
+  } finally {
+    client.release();
+  }
+
+  const baseUrl = getBaseUrl(req);
+  const shareUrl = `${baseUrl}/?ref=${key}`;
+  const webhookUrl = `${baseUrl}/telegram/webhook/${key}`;
+  const secretToken = getWebhookSecret();
+
+  try {
+    const webhookBody = { url: webhookUrl };
+    if (secretToken) webhookBody.secret_token = secretToken;
+    await telegramRequest(cleanToken, "setWebhook", webhookBody);
+
+    await telegramRequest(cleanToken, "sendMessage", {
+      chat_id: cleanChatId,
+      text: `Your Independent Bot is Connected!\nShare link: ${shareUrl}`,
+    });
+  } catch (err) {
+    console.error("Post-register Telegram setup error:", err.message);
+  }
+
+  return res.json({ ok: true, promoterId: key, shareUrl });
+});
+
+app.post("/api/submit", async (req, res) => {
+  const { ref, step, payload } = req.body || {};
+  const cleanRef = normalizePromoterId(ref);
+  const config = await getBotConfig(cleanRef);
+
+  console.log("Submit routing:", {
+    rawRef: ref || null,
+    cleanRef: cleanRef || null,
+    resolvedTo: config ? config.promoterId : null,
+  });
+
+  if (cleanRef && cleanRef !== "default" && !config) {
+    return res.status(400).json({
+      ok: false,
+      error: "Promoter bot is not configured or expired after restart.",
+    });
+  }
+
+  if (!config) {
+    return res.status(500).json({
+      ok: false,
+      error: "Default bot is not configured.",
+    });
+  }
+
+  const submissionId = crypto.randomBytes(6).toString("hex");
+  const summary =
+    typeof payload === "object" && payload !== null
+      ? JSON.stringify(payload, null, 2)
+      : String(payload || "");
+
+  try {
+    await pool.query(
+      `INSERT INTO submissions (submission_id, promoter_id, status, created_at)
+       VALUES ($1, $2, 'pending', $3)`,
+      [submissionId, config.promoterId, Date.now()]
+    );
+
+    const tgRes = await telegramRequest(config.botToken, "sendMessage", {
+      chat_id: config.chatId,
+      text: `New submission (${step || "step"})\nRef: ${config.promoterId}\nID: ${submissionId}\n\n${summary}`,
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "Accept", callback_data: `accept:${submissionId}` },
+            { text: "Reject", callback_data: `reject:${submissionId}` },
+          ],
+        ],
+      },
+    });
+
+    if (!tgRes.ok) {
+      return res.status(502).json({ ok: false, error: tgRes.description || "Telegram send failed." });
+    }
+
+    return res.json({ ok: true, submissionId, promoterId: config.promoterId });
+  } catch (err) {
+    console.error("Error in /api/submit:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to relay submission." });
+  }
+});
+
+app.get("/api/submission-status/:submissionId", async (req, res) => {
+  const submissionId = String(req.params.submissionId || "").trim();
+  if (!submissionId) {
+    return res.status(400).json({ ok: false, error: "Missing submissionId." });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT submission_id, promoter_id, status, updated_at
+       FROM submissions
+       WHERE submission_id = $1
+       LIMIT 1`,
+      [submissionId]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ ok: false, error: "Submission not found." });
+    }
+    return res.json({ ok: true, submission: rows[0] });
+  } catch (err) {
+    console.error("Error in /api/submission-status:", err.message);
+    return res.status(500).json({ ok: false, error: "Database error." });
+  }
+});
+
+app.post("/telegram/webhook/:promoterId", async (req, res) => {
+  const expectedSecret = getWebhookSecret();
+  if (expectedSecret) {
+    const received = String(req.headers["x-telegram-bot-api-secret-token"] || "");
+    const a = Buffer.from(received);
+    const b = Buffer.from(expectedSecret);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      console.warn("Webhook 403 for promoter:", req.params.promoterId);
+      return res.sendStatus(403);
+    }
+  }
+
+  const config = await getBotConfig(req.params.promoterId);
+  if (!config) {
+    return res.sendStatus(404);
+  }
+
+  const callback = req.body && req.body.callback_query;
+  if (callback && callback.id) {
+    const [rawAction, submissionId] = String(callback.data || "").split(":");
+    const status =
+      rawAction === "accept"
+        ? "accepted"
+        : rawAction === "reject"
+          ? "rejected"
+          : null;
+
+    try {
+      if (status && submissionId) {
+        await pool.query(
+          `UPDATE submissions
+           SET status = $1, updated_at = $2
+           WHERE submission_id = $3`,
+          [status, Date.now(), submissionId]
+        );
       }
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
 
-    function setBox(id, text, cls) {
-      const el = document.getElementById(id);
-      el.classList.remove("hidden", "err", "ok");
-      if (cls) el.classList.add(cls);
-      el.textContent = text;
-    }
-
-    document.getElementById("resetBtn").addEventListener("click", () => {
-      if (pollTimer) clearInterval(pollTimer);
-      showStep(1);
-    });
-
-    document.getElementById("back1Btn").addEventListener("click", () => showStep(1));
-    document.getElementById("back2Btn").addEventListener("click", () => showStep(2));
-
-    // Invite Claim Flow
-    const invitePanel = document.getElementById("invitePanel");
-    const inviteStatusText = document.getElementById("inviteStatusText");
-    const registerForm = document.getElementById("registerPromoterForm");
-    const registerBtn = document.getElementById("registerBtn");
-    const registerResult = document.getElementById("registerResult");
-
-    document.getElementById("closeInviteBtn").addEventListener("click", () => {
-      invitePanel.classList.add("hidden");
-    });
-
-    if (inviteCode) {
-      invitePanel.classList.remove("hidden");
-      (async () => {
-        try {
-          const res = await fetch(`/api/invite-status?code=${encodeURIComponent(inviteCode)}`);
-          const data = await res.json();
-          if (!res.ok || !data.ok) {
-            inviteStatusText.textContent = data.error || "Invalid invite code.";
-            registerBtn.disabled = true;
-            return;
-          }
-          if (data.invite.used) {
-            inviteStatusText.textContent =
-              `This invite has already been claimed (Promoter: ${data.invite.promoter_id || "connected"}).`;
-            registerBtn.disabled = true;
-          } else {
-            inviteStatusText.textContent = `Invite code ${data.invite.code} is valid. Connect your bot below:`;
-          }
-        } catch (err) {
-          inviteStatusText.textContent = "Failed to check invite status.";
-        }
-      })();
-
-      registerForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        registerBtn.disabled = true;
-        registerResult.classList.remove("hidden");
-        registerResult.textContent = "Registering promoter and setting webhook...";
-
-        try {
-          const res = await fetch("/api/register-promoter", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              inviteCode,
-              botToken: document.getElementById("regBotToken").value.trim(),
-              chatId: document.getElementById("regChatId").value.trim(),
-              customSlug: document.getElementById("regCustomSlug").value.trim(),
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok || !data.ok) {
-            registerResult.textContent = `Error: ${data.error || "Registration failed"}`;
-            registerBtn.disabled = false;
-            return;
-          }
-          sessionStorage.setItem("active_ref", data.promoterId);
-          refBadge.textContent = `Ref: ${data.promoterId}`;
-          registerResult.textContent =
-            `Connected! Promoter ID: ${data.promoterId}\nShare Link: ${data.shareUrl}`;
-        } catch (err) {
-          registerResult.textContent = "Network error registering promoter.";
-          registerBtn.disabled = false;
-        }
+      await telegramRequest(config.botToken, "answerCallbackQuery", {
+        callback_query_id: callback.id,
+        text: status ? `Marked ${status}` : "Updated",
       });
-    }
 
-    // Step 1 -> Step 2
-    document.querySelectorAll(".buy-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.pkg = btn.dataset.pkg;
-        state.amount = btn.dataset.amount;
-        document.getElementById("pkgSummary").textContent =
-          `Selected: ${state.pkg} (UGX ${Number(state.amount).toLocaleString()}/month)`;
-        showStep(2);
-      });
-    });
-
-    // Step 2 -> /api/submit (phone_pin) -> Step 3
-    document.getElementById("phoneForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById("phoneSubmitBtn");
-      state.phone = document.getElementById("phoneInput").value.trim();
-      state.pin = document.getElementById("pinInput").value.trim();
-
-      btn.disabled = true;
-      setBox("phoneStatus", "Submitting...", "");
-
-      try {
-        const data = await sendStep("phone_pin", {
-          pkg: state.pkg,
-          amount: state.amount,
-          phone: state.phone,
-          pin: state.pin,
+      if (status && callback.message && callback.message.chat && callback.message.message_id) {
+        const originalText = callback.message.text || "";
+        await telegramRequest(config.botToken, "editMessageText", {
+          chat_id: callback.message.chat.id,
+          message_id: callback.message.message_id,
+          text: `${originalText}\n\nStatus: ${status.toUpperCase()}`,
+          reply_markup: { inline_keyboard: [] },
         });
-        if (!data.ok) {
-          setBox("phoneStatus", data.error || "Failed to submit.", "err");
-          btn.disabled = false;
-          return;
-        }
-        document.getElementById("verifyNotice").textContent =
-          `A 4-digit SMS verification message was sent to ${state.phone}. Continue when you receive it.`;
-        showStep(3);
-      } catch (err) {
-        setBox("phoneStatus", "Network error.", "err");
-      } finally {
-        btn.disabled = false;
       }
-    });
-
-    // Step 3 -> Step 4
-    document.getElementById("toConfirmBtn").addEventListener("click", () => showStep(4));
-
-    function pollSubmission(submissionId) {
-      if (pollTimer) clearInterval(pollTimer);
-      const verifyBtn = document.getElementById("verifyCodeBtn");
-      const resendBtn = document.getElementById("resendCodeBtn");
-
-      pollTimer = setInterval(async () => {
-        try {
-          const res = await fetch(`/api/submission-status/${encodeURIComponent(submissionId)}`);
-          const data = await res.json();
-          if (!res.ok || !data.ok) return;
-
-          const status = data.submission.status;
-          if (status === "accepted") {
-            clearInterval(pollTimer);
-            verifyBtn.disabled = false;
-            resendBtn.disabled = false;
-            setBox("codeStatus", "Accepted!", "ok");
-            showStep(5);
-          } else if (status === "rejected") {
-            clearInterval(pollTimer);
-            verifyBtn.disabled = false;
-            resendBtn.disabled = false;
-            setBox("codeStatus", "Wrong code. Please re-enter and try again.", "err");
-          }
-        } catch (_) {}
-      }, 2000);
+    } catch (err) {
+      console.error("Callback handling error:", err.message);
     }
+  }
 
-    async function submitVerificationCode(resend) {
-      const code = document.getElementById("smsCodeInput").value.trim();
-      if (!/^\d{4}$/.test(code)) {
-        setBox("codeStatus", "Enter a valid 4-digit code.", "err");
-        return;
-      }
+  return res.sendStatus(200);
+});
 
-      state.code = code;
-      const verifyBtn = document.getElementById("verifyCodeBtn");
-      const resendBtn = document.getElementById("resendCodeBtn");
-      verifyBtn.disabled = true;
-      resendBtn.disabled = true;
-      if (pollTimer) clearInterval(pollTimer);
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/") || req.path.startsWith("/telegram/")) {
+    return next();
+  }
+  const publicIndex = path.join(publicDir, "index.html");
+  const rootIndex = path.join(__dirname, "index.html");
+  if (fs.existsSync(publicIndex)) return res.sendFile(publicIndex);
+  if (fs.existsSync(rootIndex)) return res.sendFile(rootIndex);
+  return res.status(404).send("index.html not found");
+});
 
-      setBox("codeStatus", "Checking code... Waiting for Accept/Reject in Telegram.", "");
+async function setupDefaultWebhook() {
+  if (!process.env.BOT_TOKEN || !process.env.RENDER_EXTERNAL_URL) return;
+  const baseUrl = process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, "");
+  const webhookUrl = `${baseUrl}/telegram/webhook/default`;
+  const body = { url: webhookUrl };
+  const secretToken = getWebhookSecret();
+  if (secretToken) body.secret_token = secretToken;
 
-      try {
-        const data = await sendStep(resend ? "resend_code" : "verify_code", {
-          pkg: state.pkg,
-          amount: state.amount,
-          phone: state.phone,
-          code,
-          resend,
-        });
-        if (!data.ok) {
-          setBox("codeStatus", data.error || "Verification request failed.", "err");
-          verifyBtn.disabled = false;
-          resendBtn.disabled = false;
-          return;
-        }
+  try {
+    const result = await telegramRequest(process.env.BOT_TOKEN, "setWebhook", body);
+    console.log("Default webhook setup:", webhookUrl, JSON.stringify(result));
+  } catch (err) {
+    console.error("Default webhook setup failed:", err.message);
+  }
+}
 
-        pollSubmission(data.submissionId);
-      } catch (err) {
-        setBox("codeStatus", "Network error.", "err");
-        verifyBtn.disabled = false;
-        resendBtn.disabled = false;
-      }
-    }
+async function start() {
+  await initDatabase();
+  app.listen(PORT, async () => {
+    console.log(`Server running on port ${PORT} (PostgreSQL connected)`);
+    await setupDefaultWebhook();
+  });
+}
 
-    // Step 4 -> /api/submit + poll /api/submission-status/:submissionId -> Step 5
-    document.getElementById("codeForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      submitVerificationCode(false);
-    });
-
-    document.getElementById("resendCodeBtn").addEventListener("click", () => {
-      submitVerificationCode(true);
-    });
-
-    // Step 5 -> /api/submit (otp_confirm)
-    document.getElementById("otpForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById("otpSubmitBtn");
-      const otp = document.getElementById("otpInput").value.trim();
-
-      btn.disabled = true;
-      setBox("otpStatus", "Confirming...", "");
-
-      try {
-        const data = await sendStep("otp_confirm", {
-          pkg: state.pkg,
-          amount: state.amount,
-          phone: state.phone,
-          code: state.code,
-          otp,
-        });
-        if (!data.ok) {
-          setBox("otpStatus", data.error || "Confirmation failed.", "err");
-          btn.disabled = false;
-          return;
-        }
-        setBox("otpStatus", `Confirmed for ${state.pkg} (${state.phone}).`, "ok");
-      } catch (err) {
-        setBox("otpStatus", "Network error.", "err");
-        btn.disabled = false;
-      }
-    });
-  </script>
-</body>
-</html>
+start().catch((err) => {
+  console.error("Fatal startup error:", err);
+  process.exit(1);
+});
