@@ -412,6 +412,17 @@
       </div>
 
       <form id="promoterForm" hidden>
+
+        <label for="promoterName">Promoter Full Name</label>
+        <input
+          id="promoterName"
+          type="text"
+          autocomplete="name"
+          maxlength="100"
+          placeholder="Enter your full name"
+          required
+        >
+
         <label for="promoterBotToken">Your Telegram Bot Token</label>
         <input
           id="promoterBotToken"
@@ -974,12 +985,18 @@
     const button = document.getElementById("registerPromoterBtn");
     const statusMessage = document.getElementById("inviteStatusMessage");
 
+    const promoterName = document.getElementById("promoterName").value.trim();
     const botToken = document.getElementById("promoterBotToken").value.trim();
     const chatId = document.getElementById("promoterChatId").value.trim();
     const customSlug = document.getElementById("customSlug").value.trim();
 
     if (!inviteCode) {
       showMessage(statusMessage, "Invitation code is missing.", "error");
+      return;
+    }
+
+    if (!promoterName) {
+      showMessage(statusMessage, "Enter your full name.", "error");
       return;
     }
 
@@ -998,6 +1015,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           inviteCode,
+          promoterName,
           botToken,
           chatId,
           customSlug
