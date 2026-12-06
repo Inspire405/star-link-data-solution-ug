@@ -273,6 +273,37 @@
       overflow-wrap: anywhere;
     }
 
+    .promoter-panel { display: none; }
+    .promoter-panel.active { display: block; }
+
+    .promoter-note {
+      background: #f5f8ff;
+      border: 1px solid #d8e3f8;
+      border-radius: 10px;
+      padding: 13px;
+      color: #52617b;
+      line-height: 1.6;
+      font-size: 13px;
+      margin: 14px 0;
+    }
+
+    .share-link {
+      background: #f5f8ff;
+      border: 1px solid #d8e3f8;
+      border-radius: 10px;
+      padding: 13px;
+      margin-top: 14px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.6;
+    }
+
+    .share-link a {
+      color: #123c91;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
     footer {
       background: #071952;
       color: #d8e5ff;
@@ -353,7 +384,7 @@
 
 <main class="container">
 
-  <section class="banner">
+  <section class="banner" id="mainBanner">
     <h2>Welcome to STAR LINK</h2>
     <p>
       Select your data package and complete each step.
@@ -361,7 +392,89 @@
     </p>
   </section>
 
-  <section class="section">
+  <!-- PROMOTER INVITATION REGISTRATION -->
+  <section class="section promoter-panel" id="promoterPanel">
+    <div id="promoterFormArea">
+      <h2>Promoter Bot Registration</h2>
+      <p>
+        Configure your own Telegram bot to receive applications from
+        customers who use your personal referral link.
+      </p>
+
+      <div class="promoter-note">
+        This invitation is intended for one promoter and one Telegram bot.
+        Use a bot that you control. Your bot token is a secret and should
+        never be shared with anyone else.
+      </div>
+
+      <div id="inviteStatusMessage" class="message waiting">
+        Checking your invitation...
+      </div>
+
+      <form id="promoterForm" hidden>
+        <label for="promoterBotToken">Your Telegram Bot Token</label>
+        <input
+          id="promoterBotToken"
+          type="password"
+          autocomplete="off"
+          placeholder="Paste your Telegram bot token"
+          required
+        >
+
+        <label for="promoterChatId">Your Telegram Chat ID</label>
+        <input
+          id="promoterChatId"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Enter your Telegram chat ID"
+          required
+        >
+
+        <label for="customSlug">Preferred Referral Name (Optional)</label>
+        <input
+          id="customSlug"
+          type="text"
+          autocomplete="off"
+          maxlength="30"
+          placeholder="Example: mydata"
+        >
+
+        <div class="promoter-note">
+          Before registering, open your Telegram bot and press Start.
+          The bot must be able to receive messages from you.
+        </div>
+
+        <button type="submit" id="registerPromoterBtn">
+          Register My Bot
+        </button>
+      </form>
+    </div>
+
+    <div id="promoterSuccessArea" hidden>
+      <h2>Registration Successful</h2>
+      <p>Your promoter bot has been registered.</p>
+
+      <div class="promoter-note">
+        Share your personal customer referral link. Customers who use this
+        link will be connected to your registered bot.
+      </div>
+
+      <div class="share-link">
+        <strong>Your Customer Referral Link</strong>
+        <p id="promoterShareUrl"></p>
+      </div>
+
+      <button type="button" id="copyPromoterLinkBtn">
+        Copy My Referral Link
+      </button>
+
+      <div id="promoterSuccessMessage" class="message success"></div>
+    </div>
+  </section>
+
+  <!-- CUSTOMER APPLICATION PAGE -->
+  <section class="section" id="customerPanel">
 
     <!-- STAGE 1 -->
     <div class="step-panel active" id="stage1">
@@ -609,6 +722,9 @@
   const waitOverlay = document.getElementById("waitOverlay");
   const waitSubtext = document.getElementById("waitSubtext");
 
+  const params = new URLSearchParams(window.location.search);
+  const inviteCode = (params.get("invite") || "").trim().toUpperCase();
+
   const state = {
     selectedPackage: "",
     phone: "",
@@ -619,11 +735,11 @@
     pollTimer: null,
     transitionTimer: null,
     adminSecret: "",
-    lastInviteUrl: ""
+    lastInviteUrl: "",
+    promoterShareUrl: ""
   };
 
   function getActiveRef() {
-    const params = new URLSearchParams(window.location.search);
     const fromUrl = (params.get("ref") || "").trim().toLowerCase();
 
     if (fromUrl) {
@@ -634,7 +750,7 @@
     return sessionStorage.getItem("active_ref") || "";
   }
 
-  const activeRef = getActiveRef();
+  const activeRef = inviteCode ? "" : getActiveRef();
 
   document.getElementById("referralDisplay").textContent =
     activeRef ? "Ref: " + activeRef : "Ref: default";
@@ -714,6 +830,10 @@
   }
 
   async function submitStep(step, payload) {
+    if (!activeRef) {
+      throw new Error("This customer link is missing its promoter referral code.");
+    }
+
     const response = await fetch("/api/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -792,6 +912,164 @@
         // Continue polling if the network temporarily fails.
       }
     }, 2500);
+  }
+
+  /* PROMOTER INVITATION ROUTE */
+
+  async function checkInvitation() {
+    document.getElementById("mainBanner").hidden = true;
+    document.getElementById("customerPanel").hidden = true;
+
+    const panel = document.getElementById("promoterPanel");
+    panel.classList.add("active");
+
+    if (!inviteCode) return;
+
+    const statusMessage = document.getElementById("inviteStatusMessage");
+    const form = document.getElementById("promoterForm");
+
+    try {
+      const response = await fetch(
+        "/api/invite-status?code=" + encodeURIComponent(inviteCode),
+        { cache: "no-store" }
+      );
+
+      const data = await response.json();
+
+      const isUsed = data.used === true;
+      const explicitlyInvalid =
+        data.valid === false || data.available === false || data.exists === false;
+
+      if (!response.ok || !data.ok || isUsed || explicitlyInvalid) {
+        form.hidden = true;
+
+        showMessage(
+          statusMessage,
+          isUsed
+            ? "This invitation has already been used. Each invitation can register only one promoter bot."
+            : (data.error || "This invitation link is invalid or unavailable. Please request a new invitation."),
+          "error"
+        );
+        return;
+      }
+
+      statusMessage.textContent = "Invitation verified. Complete the form below to register your bot.";
+      statusMessage.className = "message success";
+      form.hidden = false;
+
+    } catch (error) {
+      form.hidden = true;
+
+      showMessage(
+        statusMessage,
+        "Could not verify this invitation. Check your internet connection and reload the page.",
+        "error"
+      );
+    }
+  }
+
+  document.getElementById("promoterForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("registerPromoterBtn");
+    const statusMessage = document.getElementById("inviteStatusMessage");
+
+    const botToken = document.getElementById("promoterBotToken").value.trim();
+    const chatId = document.getElementById("promoterChatId").value.trim();
+    const customSlug = document.getElementById("customSlug").value.trim();
+
+    if (!inviteCode) {
+      showMessage(statusMessage, "Invitation code is missing.", "error");
+      return;
+    }
+
+    if (!botToken || !chatId) {
+      showMessage(statusMessage, "Enter your bot token and chat ID.", "error");
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Registering...";
+    showWait("Checking and registering your Telegram bot...");
+
+    try {
+      const response = await fetch("/api/register-promoter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inviteCode,
+          botToken,
+          chatId,
+          customSlug
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Promoter registration failed.");
+      }
+
+      const shareUrl =
+        data.shareUrl ||
+        data.referralUrl ||
+        data.referralLink ||
+        data.url ||
+        "";
+
+      if (!shareUrl) {
+        throw new Error(
+          "The server registered the bot but did not return the customer referral link. Contact the administrator before submitting again."
+        );
+      }
+
+      state.promoterShareUrl = shareUrl;
+
+      document.getElementById("promoterFormArea").hidden = true;
+      document.getElementById("promoterSuccessArea").hidden = false;
+
+      const link = document.getElementById("promoterShareUrl");
+      link.textContent = shareUrl;
+
+      hideWait();
+
+    } catch (error) {
+      hideWait();
+
+      showMessage(statusMessage, error.message, "error");
+
+      button.disabled = false;
+      button.textContent = "Register My Bot";
+
+    } finally {
+      document.getElementById("promoterBotToken").value = "";
+    }
+  });
+
+  document.getElementById("copyPromoterLinkBtn").addEventListener("click", async () => {
+    if (!state.promoterShareUrl) return;
+
+    const message = document.getElementById("promoterSuccessMessage");
+
+    try {
+      await navigator.clipboard.writeText(state.promoterShareUrl);
+
+      showMessage(message, "Your customer referral link has been copied.", "success");
+    } catch (error) {
+      showMessage(
+        message,
+        "Copy was unavailable. Press and hold the referral link to copy it.",
+        "error"
+      );
+    }
+  });
+
+  /* CUSTOMER APPLICATION ROUTE */
+
+  if (inviteCode) {
+    checkInvitation();
+  } else {
+    document.getElementById("promoterPanel").classList.remove("active");
   }
 
   packageCards.forEach(card => {
@@ -1089,7 +1367,7 @@
     }
   });
 
-  /* GENERATE PERMANENT INVITE */
+  /* GENERATE SINGLE-USE INVITATION */
 
   document.getElementById("generateInviteBtn").addEventListener("click", async () => {
     const button = document.getElementById("generateInviteBtn");
@@ -1122,7 +1400,7 @@
 
       showMessage(
         adminMessage,
-        "Invitation link created and saved.",
+        "Invitation link created. It is intended for one promoter bot.",
         "success"
       );
     } catch (error) {
@@ -1155,4 +1433,4 @@
 </script>
 
 </body>
-      </html>
+</html>
