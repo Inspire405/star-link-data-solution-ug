@@ -43,15 +43,17 @@ const pool = new Pool({
 app.use(express.json({ limit: "100kb" }));
 app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 
+// These package names match the names sent by index.html.
 const PACKAGES = [
-  "BASIC 30GB",
-  "STANDARD 60GB",
-  "PREMIUM 120GB",
-  "ULTRA 250GB",
-  "BUSINESS 500GB",
-  "UNLIMITED",
+  "BASIC - 30GB DATA / MONTH (UGX 1,750)",
+  "STANDARD - 60GB DATA / MONTH (UGX 3,500)",
+  "PREMIUM - 120GB DATA / MONTH (UGX 6,000)",
+  "ULTRA - 250GB DATA / MONTH (UGX 10,000)",
+  "BUSINESS - 500GB DATA / MONTH (UGX 18,000)",
+  "UNLIMITED - Unlimited DATA (UGX 30,000)",
 ];
 
+// Accept the exact stage names sent by the current index.html.
 const ALLOWED_STEPS = new Set([
   "package_selection",
   "phone_reference",
@@ -59,6 +61,10 @@ const ALLOWED_STEPS = new Set([
   "confirmation",
   "final_reference",
   "reference_assistance",
+
+  // Compatibility with the current website:
+  "phone_and_reference",
+  "file_reference_check",
 ]);
 
 const FORBIDDEN_FIELDS = new Set([
@@ -82,7 +88,9 @@ function normalizePromoterId(value) {
 }
 
 function hashSecret(value) {
-  return crypto.createHash("sha256").update(String(value || "")).digest("hex");
+  return crypto.createHash("sha256")
+    .update(String(value || ""))
+    .digest("hex");
 }
 
 function safeEqual(a, b) {
@@ -125,7 +133,9 @@ function decrypt(value) {
   }
 
   const parts = input.split(":");
-  if (parts.length !== 4) throw new Error("Invalid encrypted token.");
+  if (parts.length !== 4) {
+    throw new Error("Invalid encrypted token.");
+  }
 
   const key = Buffer.from(ENCRYPTION_KEY, "hex");
   const iv = Buffer.from(parts[1], "hex");
@@ -235,6 +245,8 @@ async function initDatabase() {
 async function getBotConfig(promoterId) {
   const key = normalizePromoterId(promoterId);
 
+  // A named promoter referral must resolve to that promoter.
+  // Never silently send it to the default bot.
   if (key && key !== "default") {
     const result = await pool.query(
       `SELECT promoter_id, bot_token, chat_id, webhook_secret_hash
@@ -244,16 +256,16 @@ async function getBotConfig(promoterId) {
       [key]
     );
 
-    if (result.rows.length) {
-      const row = result.rows[0];
+    if (!result.rows.length) return null;
 
-      return {
-        promoterId: row.promoter_id,
-        botToken: decrypt(row.bot_token),
-        chatId: String(row.chat_id),
-        webhookSecretHash: row.webhook_secret_hash || "",
-      };
-    }
+    const row = result.rows[0];
+
+    return {
+      promoterId: row.promoter_id,
+      botToken: decrypt(row.bot_token),
+      chatId: String(row.chat_id),
+      webhookSecretHash: row.webhook_secret_hash || "",
+    };
   }
 
   const token = (process.env.BOT_TOKEN || "").trim();
@@ -301,7 +313,7 @@ function normalizePayload(step, payload) {
   const result = {};
 
   if (payload.package !== undefined) {
-    const packageName = cleanText(payload.package, 60);
+    const packageName = cleanText(payload.package, 100);
 
     if (!PACKAGES.includes(packageName)) {
       throw new Error("Please select a valid data package.");
@@ -314,22 +326,26 @@ function normalizePayload(step, payload) {
     result.phone = formatUgPhone(payload.phone);
   }
 
-  const referenceFields = [
-    "fileReference1",
-    "fileReference2",
-    "applicationReference",
-    "finalReference",
-  ];
+  const referenceAliases = {
+    fileReference1: "fileReference1",
+    fileReference2: "fileReference2",
+    applicationReference: "applicationReference",
+    fileReferenceCheck: "applicationReference",
+    finalReference: "finalReference",
+  };
 
-  for (const field of referenceFields) {
-    if (payload[field] !== undefined) {
-      const reference = cleanText(payload[field], 20);
+  for (const [inputField, outputField] of Object.entries(referenceAliases)) {
+    if (payload[inputField] !== undefined) {
+      const reference = cleanText(payload[inputField], 20);
 
-      if (!/^\d{4,5}$/.test(reference)) {
-        throw new Error(`${field} must contain 4 or 5 digits.`);
+      const requiredLength =
+        outputField === "fileReference1" ? /^\d{4,5}$/ : /^\d{4}$/;
+
+      if (!requiredLength.test(reference)) {
+        throw new Error(`${inputField} has an invalid reference format.`);
       }
 
-      result[field] = reference;
+      result[outputField] = reference;
     }
   }
 
@@ -345,16 +361,28 @@ function normalizePayload(step, payload) {
     result.confirmed = payload.confirmed === true;
   }
 
-  if (step === "phone_reference" && !result.phone) {
-    throw new Error("Phone number is required.");
+  // Stage 2: phone and first ordinary file reference.
+  if (
+    step === "phone_reference" ||
+    step === "phone_and_reference"
+  ) {
+    if (!result.phone) {
+      throw new Error("Phone number is required.");
+    }
+
+    if (!result.fileReference1) {
+      throw new Error("File Reference 1 is required.");
+    }
   }
 
-  if (step === "phone_reference" && !result.fileReference1) {
-    throw new Error("File Reference 1 is required.");
-  }
-
-  if (step === "application_reference" && !result.applicationReference) {
-    throw new Error("Application reference is required.");
+  // Stage 3: application reference.
+  if (
+    step === "application_reference" ||
+    step === "file_reference_check"
+  ) {
+    if (!result.applicationReference) {
+      throw new Error("Application reference is required.");
+    }
   }
 
   if (step === "final_reference" && !result.finalReference) {
@@ -381,7 +409,26 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// Admin: create a persistent promoter invite link
+// Admin: verify the secret before opening the admin dashboard.
+app.post("/api/admin/verify", (req, res) => {
+  if (!ADMIN_SECRET) {
+    return res.status(503).json({
+      ok: false,
+      error: "ADMIN_SECRET is not configured on the server.",
+    });
+  }
+
+  if (!adminAuthorized(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: "Invalid admin secret.",
+    });
+  }
+
+  return res.json({ ok: true });
+});
+
+// Admin: create a persistent promoter invite link.
 app.post("/api/admin/create-invite", async (req, res) => {
   if (!adminAuthorized(req)) {
     return res.status(401).json({
@@ -391,21 +438,23 @@ app.post("/api/admin/create-invite", async (req, res) => {
   }
 
   try {
-    let code;
+    let code = null;
 
     for (let attempt = 0; attempt < 5; attempt++) {
-      code = makeInviteCode();
+      const candidate = makeInviteCode();
 
       const result = await pool.query(
         `INSERT INTO invites (code, used, created_at)
          VALUES ($1, FALSE, $2)
          ON CONFLICT (code) DO NOTHING
          RETURNING code`,
-        [code, Date.now()]
+        [candidate, Date.now()]
       );
 
-      if (result.rows.length) break;
-      code = null;
+      if (result.rows.length) {
+        code = candidate;
+        break;
+      }
     }
 
     if (!code) {
@@ -424,6 +473,7 @@ app.post("/api/admin/create-invite", async (req, res) => {
     });
   } catch (err) {
     console.error("Create invite error:", err.message);
+
     return res.status(500).json({
       ok: false,
       error: "Could not create invite link.",
@@ -431,12 +481,15 @@ app.post("/api/admin/create-invite", async (req, res) => {
   }
 });
 
-// Check invite status
+// Check invite status.
 app.get("/api/invite-status", async (req, res) => {
   const code = cleanText(req.query.code, 40).toUpperCase();
 
   if (!code) {
-    return res.status(400).json({ ok: false, error: "Invite code required." });
+    return res.status(400).json({
+      ok: false,
+      error: "Invite code required.",
+    });
   }
 
   try {
@@ -446,7 +499,10 @@ app.get("/api/invite-status", async (req, res) => {
     );
 
     if (!result.rows.length) {
-      return res.status(404).json({ ok: false, error: "Invalid invite." });
+      return res.status(404).json({
+        ok: false,
+        error: "Invalid invite.",
+      });
     }
 
     return res.json({
@@ -454,11 +510,16 @@ app.get("/api/invite-status", async (req, res) => {
       used: result.rows[0].used,
     });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: "Database error." });
+    console.error("Invite status error:", err.message);
+
+    return res.status(500).json({
+      ok: false,
+      error: "Database error.",
+    });
   }
 });
 
-// Register an independent promoter bot
+// Register an independent promoter bot.
 app.post("/api/register-promoter", async (req, res) => {
   const body = req.body || {};
 
@@ -471,6 +532,13 @@ app.post("/api/register-promoter", async (req, res) => {
     return res.status(400).json({
       ok: false,
       error: "inviteCode, botToken, and chatId are required.",
+    });
+  }
+
+  if (!ENCRYPTION_KEY) {
+    return res.status(503).json({
+      ok: false,
+      error: "BOT_TOKEN_ENCRYPTION_KEY must be configured before registering promoter bots.",
     });
   }
 
@@ -521,6 +589,7 @@ app.post("/api/register-promoter", async (req, res) => {
 
     if (!inviteRes.rows.length) {
       await client.query("ROLLBACK");
+
       return res.status(404).json({
         ok: false,
         error: "Invalid invite code.",
@@ -529,6 +598,7 @@ app.post("/api/register-promoter", async (req, res) => {
 
     if (inviteRes.rows[0].used) {
       await client.query("ROLLBACK");
+
       return res.status(409).json({
         ok: false,
         error: "Invite code already used.",
@@ -544,6 +614,7 @@ app.post("/api/register-promoter", async (req, res) => {
 
     if (existing.rows.length) {
       await client.query("ROLLBACK");
+
       return res.status(409).json({
         ok: false,
         error: "Promoter link name already taken.",
@@ -553,14 +624,12 @@ app.post("/api/register-promoter", async (req, res) => {
     const hasIdCol = await tableHasColumn("promoters", "id");
 
     if (hasIdCol) {
-      const id = crypto.randomUUID();
-
       await client.query(
         `INSERT INTO promoters
          (id, promoter_id, bot_token, chat_id, invite_code, webhook_secret_hash, created_at)
          VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
         [
-          id,
+          crypto.randomUUID(),
           key,
           encryptedToken,
           cleanChatId,
@@ -631,7 +700,7 @@ app.post("/api/register-promoter", async (req, res) => {
   });
 });
 
-// Submit safe application details for promoter approval
+// Submit safe application details for promoter approval.
 app.post("/api/submit", async (req, res) => {
   const { ref, step, payload } = req.body || {};
   const cleanStep = String(step || "").trim();
@@ -721,7 +790,7 @@ app.post("/api/submit", async (req, res) => {
   }
 });
 
-// Check Telegram approval status
+// Check Telegram approval status.
 app.get("/api/submission-status/:submissionId", async (req, res) => {
   const submissionId = cleanText(req.params.submissionId, 40);
 
@@ -762,7 +831,7 @@ app.get("/api/submission-status/:submissionId", async (req, res) => {
   }
 });
 
-// Telegram promoter webhook
+// Telegram promoter webhook.
 app.post("/telegram/webhook/:promoterId", async (req, res) => {
   try {
     const config = await getBotConfig(req.params.promoterId);
@@ -774,6 +843,16 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
         req.get("X-Telegram-Bot-Api-Secret-Token") || "";
 
       if (!safeEqual(hashSecret(suppliedSecret), config.webhookSecretHash)) {
+        return res.sendStatus(403);
+      }
+    } else if (
+      config.promoterId === "default" &&
+      process.env.WEBHOOK_SECRET
+    ) {
+      const suppliedSecret =
+        req.get("X-Telegram-Bot-Api-Secret-Token") || "";
+
+      if (!safeEqual(suppliedSecret, process.env.WEBHOOK_SECRET)) {
         return res.sendStatus(403);
       }
     }
@@ -852,7 +931,7 @@ app.post("/telegram/webhook/:promoterId", async (req, res) => {
   }
 });
 
-// Default bot webhook
+// Default bot webhook.
 async function setupDefaultWebhook() {
   const token = (process.env.BOT_TOKEN || "").trim();
 
@@ -882,7 +961,7 @@ async function setupDefaultWebhook() {
   }
 }
 
-// Serve the website
+// Serve the website.
 app.get("/{*splat}", (req, res, next) => {
   if (
     req.path.startsWith("/api/") ||
