@@ -1,3 +1,4 @@
+
 "use strict";
 
 const express = require("express");
@@ -18,7 +19,6 @@ const APP_BASE_URL = (
 ).replace(/\/+$/, "");
 
 const ADMIN_SECRET = (process.env.ADMIN_SECRET || "").trim();
-
 const ENCRYPTION_KEY = (
   process.env.BOT_TOKEN_ENCRYPTION_KEY || ""
 ).trim();
@@ -86,8 +86,16 @@ function normalizePromoterId(value) {
     .slice(0, 40);
 }
 
+function cleanText(value, maxLength = 200) {
+  return String(value ?? "")
+    .trim()
+    .replace(/[<>]/g, "")
+    .slice(0, maxLength);
+}
+
 function hashSecret(value) {
-  return crypto.createHash("sha256")
+  return crypto
+    .createHash("sha256")
     .update(String(value || ""))
     .digest("hex");
 }
@@ -96,19 +104,17 @@ function safeEqual(a, b) {
   const first = Buffer.from(String(a || ""));
   const second = Buffer.from(String(b || ""));
 
-  return first.length === second.length &&
-    crypto.timingSafeEqual(first, second);
+  return (
+    first.length === second.length &&
+    crypto.timingSafeEqual(first, second)
+  );
 }
 
 function encrypt(value) {
   const key = Buffer.from(ENCRYPTION_KEY, "hex");
   const iv = crypto.randomBytes(12);
 
-  const cipher = crypto.createCipheriv(
-    "aes-256-gcm",
-    key,
-    iv
-  );
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
 
   const encrypted = Buffer.concat([
     cipher.update(String(value), "utf8"),
@@ -143,12 +149,7 @@ function decrypt(value) {
   const tag = Buffer.from(parts[2], "hex");
   const encrypted = Buffer.from(parts[3], "hex");
 
-  const decipher = crypto.createDecipheriv(
-    "aes-256-gcm",
-    key,
-    iv
-  );
-
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(tag);
 
   return Buffer.concat([
@@ -217,10 +218,24 @@ async function tableHasColumn(table, column) {
   return result.rows[0].found;
 }
 
-// Convert existing timestamp columns safely.
-// Older installations may contain BIGINT millisecond timestamps,
-// while other installations may already contain timestamp columns.
+// Migrate older timestamp formats safely.
 async function fixTimestampColumn(table, column) {
+  const allowedTables = new Set([
+    "invites",
+    "promoters",
+    "submissions",
+  ]);
+
+  const allowedColumns = new Set([
+    "created_at",
+    "used_at",
+    "updated_at",
+  ]);
+
+  if (!allowedTables.has(table) || !allowedColumns.has(column)) {
+    throw new Error("Invalid timestamp column.");
+  }
+
   const result = await pool.query(
     `SELECT data_type
      FROM information_schema.columns
@@ -234,9 +249,7 @@ async function fixTimestampColumn(table, column) {
 
   const type = result.rows[0].data_type;
 
-  if (type === "timestamp with time zone") {
-    return;
-  }
+  if (type === "timestamp with time zone") return;
 
   if (type === "timestamp without time zone") {
     await pool.query(
@@ -245,34 +258,23 @@ async function fixTimestampColumn(table, column) {
        TYPE TIMESTAMPTZ
        USING "${column}" AT TIME ZONE 'UTC'`
     );
-
     return;
   }
 
-  if (
-    type === "bigint" ||
-    type === "integer" ||
-    type === "numeric"
-  ) {
+  if (["bigint", "integer", "numeric"].includes(type)) {
     await pool.query(
       `ALTER TABLE "${table}"
        ALTER COLUMN "${column}"
        TYPE TIMESTAMPTZ
        USING CASE
          WHEN "${column}" IS NULL THEN NULL
-         ELSE to_timestamp(
-           "${column}"::double precision / 1000.0
-         )
+         ELSE to_timestamp("${column}"::double precision / 1000.0)
        END`
     );
-
     return;
   }
 
-  if (
-    type === "text" ||
-    type === "character varying"
-  ) {
+  if (type === "text" || type === "character varying") {
     await pool.query(
       `ALTER TABLE "${table}"
        ALTER COLUMN "${column}"
@@ -280,13 +282,10 @@ async function fixTimestampColumn(table, column) {
        USING CASE
          WHEN "${column}" IS NULL THEN NULL
          WHEN btrim("${column}"::text) ~ '^[0-9]{10,16}$'
-           THEN to_timestamp(
-             "${column}"::double precision / 1000.0
-           )
+           THEN to_timestamp("${column}"::double precision / 1000.0)
          ELSE "${column}"::timestamptz
        END`
     );
-
     return;
   }
 
@@ -297,7 +296,6 @@ async function fixTimestampColumn(table, column) {
        TYPE TIMESTAMPTZ
        USING "${column}"::timestamptz`
     );
-
     return;
   }
 
@@ -336,6 +334,7 @@ async function initDatabase() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS promoters (
       promoter_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
       bot_token TEXT NOT NULL,
       chat_id TEXT NOT NULL,
       invite_code TEXT,
@@ -354,13 +353,28 @@ async function initDatabase() {
     )
   `);
 
+  // Fix the existing database where the name column is required.
+  await pool.query(`
+    ALTER TABLE promoters
+    ADD COLUMN IF NOT EXISTS name TEXT
+  `);
+
+  await pool.query(`
+    UPDATE promoters
+    SET name = promoter_id
+    WHERE name IS NULL OR btrim(name) = ''
+  `);
+
+  await pool.query(`
+    ALTER TABLE promoters
+    ALTER COLUMN name SET NOT NULL
+  `);
+
   await fixTimestampColumns();
 
   console.log("PostgreSQL tables are ready.");
 }
 
-// There is no default/admin bot fallback.
-// Every customer application must have a valid promoter referral.
 async function getBotConfig(promoterId) {
   const key = normalizePromoterId(promoterId);
 
@@ -394,15 +408,7 @@ function adminAuthorized(req) {
   if (!ADMIN_SECRET) return false;
 
   const supplied = req.get("x-admin-secret") || "";
-
   return safeEqual(supplied, ADMIN_SECRET);
-}
-
-function cleanText(value, maxLength = 200) {
-  return String(value ?? "")
-    .trim()
-    .replace(/[<>]/g, "")
-    .slice(0, maxLength);
 }
 
 function normalizePayload(step, payload) {
@@ -456,12 +462,12 @@ function normalizePayload(step, payload) {
     if (payload[inputField] !== undefined) {
       const reference = cleanText(payload[inputField], 20);
 
-      const requiredLength =
+      const validFormat =
         outputField === "fileReference1"
           ? /^\d{4,5}$/
           : /^\d{4}$/;
 
-      if (!requiredLength.test(reference)) {
+      if (!validFormat.test(reference)) {
         throw new Error(
           `${inputField} has an invalid reference format.`
         );
@@ -472,10 +478,7 @@ function normalizePayload(step, payload) {
   }
 
   if (payload.customerName !== undefined) {
-    result.customerName = cleanText(
-      payload.customerName,
-      100
-    );
+    result.customerName = cleanText(payload.customerName, 100);
   }
 
   if (payload.note !== undefined) {
@@ -508,10 +511,7 @@ function normalizePayload(step, payload) {
     }
   }
 
-  if (
-    step === "final_reference" &&
-    !result.finalReference
-  ) {
+  if (step === "final_reference" && !result.finalReference) {
     throw new Error("Final file reference is required.");
   }
 
@@ -519,12 +519,10 @@ function normalizePayload(step, payload) {
 }
 
 function makeInviteCode() {
-  return crypto.randomBytes(6)
-    .toString("hex")
-    .toUpperCase();
+  return crypto.randomBytes(6).toString("hex").toUpperCase();
 }
 
-// Health check
+// Health check.
 app.get("/api/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
@@ -541,7 +539,7 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// Admin verification
+// Admin verification.
 app.post("/api/admin/verify", (req, res) => {
   if (!ADMIN_SECRET) {
     return res.status(503).json({
@@ -596,8 +594,7 @@ app.post("/api/admin/create-invite", async (req, res) => {
       });
     }
 
-    const inviteUrl =
-      `${getBaseUrl(req)}/?invite=${code}`;
+    const inviteUrl = `${getBaseUrl(req)}/?invite=${code}`;
 
     return res.json({
       ok: true,
@@ -616,10 +613,7 @@ app.post("/api/admin/create-invite", async (req, res) => {
 
 // Check invitation status.
 app.get("/api/invite-status", async (req, res) => {
-  const code = cleanText(
-    req.query.code,
-    40
-  ).toUpperCase();
+  const code = cleanText(req.query.code, 40).toUpperCase();
 
   if (!code) {
     return res.status(400).json({
@@ -662,30 +656,24 @@ app.get("/api/invite-status", async (req, res) => {
 app.post("/api/register-promoter", async (req, res) => {
   const body = req.body || {};
 
-  const cleanInvite = cleanText(
-    body.inviteCode,
-    40
-  ).toUpperCase();
-
-  const cleanToken = cleanText(
-    body.botToken,
-    300
+  const cleanInvite = cleanText(body.inviteCode, 40).toUpperCase();
+  const promoterName = cleanText(
+    body.promoterName || body.name,
+    100
   );
+  const cleanToken = cleanText(body.botToken, 300);
+  const cleanChatId = cleanText(body.chatId, 40);
+  const customSlug = cleanText(body.customSlug, 40);
 
-  const cleanChatId = cleanText(
-    body.chatId,
-    40
-  );
-
-  const customSlug = cleanText(
-    body.customSlug,
-    40
-  );
-
-  if (!cleanInvite || !cleanToken || !cleanChatId) {
+  if (
+    !cleanInvite ||
+    !promoterName ||
+    !cleanToken ||
+    !cleanChatId
+  ) {
     return res.status(400).json({
       ok: false,
-      error: "inviteCode, botToken, and chatId are required.",
+      error: "Promoter name, invitation code, bot token and chat ID are required.",
     });
   }
 
@@ -717,16 +705,14 @@ app.post("/api/register-promoter", async (req, res) => {
     });
   }
 
-  const webhookSecret = crypto.randomBytes(32)
-    .toString("base64url");
-
+  const webhookSecret = crypto.randomBytes(32).toString("base64url");
   const webhookSecretHash = hashSecret(webhookSecret);
   const encryptedToken = encrypt(cleanToken);
   const now = new Date();
 
   const baseUrl = getBaseUrl(req);
-  const shareUrl = `${baseUrl}/?ref=${key}`;
-  const webhookUrl = `${baseUrl}/telegram/webhook/${key}`;
+  const shareUrl = `${baseUrl}/?ref=${encodeURIComponent(key)}`;
+  const webhookUrl = `${baseUrl}/telegram/webhook/${encodeURIComponent(key)}`;
 
   const client = await pool.connect();
 
@@ -737,7 +723,7 @@ app.post("/api/register-promoter", async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Lock the invitation so two people cannot use it simultaneously.
+    // Lock the invitation so it cannot be used twice.
     const inviteRes = await client.query(
       `SELECT code, used
        FROM invites
@@ -784,24 +770,28 @@ app.post("/api/register-promoter", async (req, res) => {
       });
     }
 
+    // Detect whether the existing table has an ID column.
     const idColumn = await client.query(
-      `SELECT EXISTS (
-         SELECT 1
-         FROM information_schema.columns
-         WHERE table_schema = 'public'
-           AND table_name = 'promoters'
-           AND column_name = 'id'
-       ) AS found`
+      `SELECT data_type, column_default, is_nullable
+       FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'promoters'
+         AND column_name = 'id'
+       LIMIT 1`
     );
 
-    if (idColumn.rows[0].found) {
+    if (
+      idColumn.rows.length &&
+      idColumn.rows[0].data_type === "uuid"
+    ) {
       await client.query(
         `INSERT INTO promoters
-         (id, promoter_id, bot_token, chat_id,
+         (id, name, promoter_id, bot_token, chat_id,
           invite_code, webhook_secret_hash, created_at)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
+         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
         [
           crypto.randomUUID(),
+          promoterName,
           key,
           encryptedToken,
           cleanChatId,
@@ -813,10 +803,11 @@ app.post("/api/register-promoter", async (req, res) => {
     } else {
       await client.query(
         `INSERT INTO promoters
-         (promoter_id, bot_token, chat_id,
+         (name, promoter_id, bot_token, chat_id,
           invite_code, webhook_secret_hash, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
+          promoterName,
           key,
           encryptedToken,
           cleanChatId,
@@ -827,7 +818,7 @@ app.post("/api/register-promoter", async (req, res) => {
       );
     }
 
-    // Configure Telegram before consuming the invitation.
+    // Configure the independent Telegram bot.
     await telegramRequest(
       cleanToken,
       "setWebhook",
@@ -840,7 +831,7 @@ app.post("/api/register-promoter", async (req, res) => {
 
     webhookConfigured = true;
 
-    // Only mark the invitation as used after webhook setup succeeds.
+    // Consume the invitation only after successful webhook setup.
     await client.query(
       `UPDATE invites
        SET used = TRUE,
@@ -852,22 +843,20 @@ app.post("/api/register-promoter", async (req, res) => {
 
     await client.query("COMMIT");
     transactionStarted = false;
-
   } catch (err) {
     if (transactionStarted) {
       try {
         await client.query("ROLLBACK");
       } catch (rollbackError) {
-        console.error("Registration rollback error:", rollbackError.message);
+        console.error(
+          "Registration rollback error:",
+          rollbackError.message
+        );
       }
     }
 
-    console.error(
-      "Register promoter error:",
-      err.message
-    );
+    console.error("Register promoter error:", err.message);
 
-    // Remove a webhook if database registration did not complete.
     if (webhookConfigured) {
       try {
         await telegramRequest(
@@ -887,7 +876,6 @@ app.post("/api/register-promoter", async (req, res) => {
       ok: false,
       error: "Could not complete promoter registration. Please try again.",
     });
-
   } finally {
     client.release();
   }
@@ -920,11 +908,9 @@ app.post("/api/register-promoter", async (req, res) => {
   });
 });
 
-// Submit customer application to the bot belonging
-// ONLY to the referral link used by that customer.
+// Submit customer application only to the bot for that referral.
 app.post("/api/submit", async (req, res) => {
   const { ref, step, payload } = req.body || {};
-
   const cleanStep = String(step || "").trim();
 
   if (!ALLOWED_STEPS.has(cleanStep)) {
@@ -966,10 +952,7 @@ app.post("/api/submit", async (req, res) => {
   let normalizedPayload;
 
   try {
-    normalizedPayload = normalizePayload(
-      cleanStep,
-      payload
-    );
+    normalizedPayload = normalizePayload(cleanStep, payload);
   } catch (err) {
     return res.status(400).json({
       ok: false,
@@ -977,8 +960,7 @@ app.post("/api/submit", async (req, res) => {
     });
   }
 
-  const submissionId = crypto.randomBytes(8)
-    .toString("hex");
+  const submissionId = crypto.randomBytes(8).toString("hex");
 
   const lines = Object.entries(normalizedPayload)
     .filter(([, value]) => value !== undefined && value !== "")
@@ -1033,7 +1015,6 @@ app.post("/api/submit", async (req, res) => {
       submissionId,
       promoterId: config.promoterId,
     });
-
   } catch (err) {
     console.error("Submit error:", err.message);
 
@@ -1048,10 +1029,7 @@ app.post("/api/submit", async (req, res) => {
 app.get(
   "/api/submission-status/:submissionId",
   async (req, res) => {
-    const submissionId = cleanText(
-      req.params.submissionId,
-      40
-    );
+    const submissionId = cleanText(req.params.submissionId, 40);
 
     if (!submissionId) {
       return res.status(400).json({
@@ -1080,12 +1058,8 @@ app.get(
         ok: true,
         submission: result.rows[0],
       });
-
     } catch (err) {
-      console.error(
-        "Submission status error:",
-        err.message
-      );
+      console.error("Submission status error:", err.message);
 
       return res.status(500).json({
         ok: false,
@@ -1100,9 +1074,7 @@ app.post(
   "/telegram/webhook/:promoterId",
   async (req, res) => {
     try {
-      const config = await getBotConfig(
-        req.params.promoterId
-      );
+      const config = await getBotConfig(req.params.promoterId);
 
       if (!config) {
         return res.sendStatus(404);
@@ -1121,8 +1093,7 @@ app.post(
         return res.sendStatus(403);
       }
 
-      const callback =
-        req.body && req.body.callback_query;
+      const callback = req.body && req.body.callback_query;
 
       if (!callback || !callback.id) {
         return res.sendStatus(200);
@@ -1136,10 +1107,7 @@ app.post(
         return res.sendStatus(403);
       }
 
-      const parts = String(
-        callback.data || ""
-      ).split(":");
-
+      const parts = String(callback.data || "").split(":");
       const action = parts[0];
       const submissionId = parts[1] || "";
 
@@ -1223,13 +1191,8 @@ app.post(
       }
 
       return res.sendStatus(200);
-
     } catch (err) {
-      console.error(
-        "Telegram webhook error:",
-        err.message
-      );
-
+      console.error("Telegram webhook error:", err.message);
       return res.sendStatus(200);
     }
   }
@@ -1244,15 +1207,8 @@ app.get("/{*splat}", (req, res, next) => {
     return next();
   }
 
-  const publicIndex = path.join(
-    publicDir,
-    "index.html"
-  );
-
-  const rootIndex = path.join(
-    __dirname,
-    "index.html"
-  );
+  const publicIndex = path.join(publicDir, "index.html");
+  const rootIndex = path.join(__dirname, "index.html");
 
   if (fs.existsSync(publicIndex)) {
     return res.sendFile(publicIndex);
@@ -1273,10 +1229,7 @@ async function start() {
       `Server running on port ${PORT} (PostgreSQL connected)`
     );
 
-    console.log(
-      "Independent promoter bot routing is enabled."
-    );
-
+    console.log("Independent promoter bot routing is enabled.");
     console.log(
       "Default admin Telegram application notifications are disabled."
     );
