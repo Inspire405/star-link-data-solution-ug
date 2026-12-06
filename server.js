@@ -371,11 +371,19 @@ async function initDatabase() {
   `);
 
   // Phone number is not required for promoter registration.
-  // Make the existing phone column optional if it exists.
   if (await tableHasColumn("promoters", "phone")) {
     await pool.query(`
       ALTER TABLE promoters
       ALTER COLUMN phone DROP NOT NULL
+    `);
+  }
+
+  // Referral code is not required because promoter_id
+  // is used to generate and identify customer referral links.
+  if (await tableHasColumn("promoters", "referral_code")) {
+    await pool.query(`
+      ALTER TABLE promoters
+      ALTER COLUMN referral_code DROP NOT NULL
     `);
   }
 
