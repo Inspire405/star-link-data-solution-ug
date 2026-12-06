@@ -1,4 +1,3 @@
-
 "use strict";
 
 const express = require("express");
@@ -218,14 +217,119 @@ async function tableHasColumn(table, column) {
   return result.rows[0].found;
 }
 
+// Convert existing timestamp columns safely.
+// Older installations may contain BIGINT millisecond timestamps,
+// while other installations may already contain timestamp columns.
+async function fixTimestampColumn(table, column) {
+  const result = await pool.query(
+    `SELECT data_type
+     FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name = $1
+       AND column_name = $2`,
+    [table, column]
+  );
+
+  if (!result.rows.length) return;
+
+  const type = result.rows[0].data_type;
+
+  if (type === "timestamp with time zone") {
+    return;
+  }
+
+  if (type === "timestamp without time zone") {
+    await pool.query(
+      `ALTER TABLE "${table}"
+       ALTER COLUMN "${column}"
+       TYPE TIMESTAMPTZ
+       USING "${column}" AT TIME ZONE 'UTC'`
+    );
+
+    return;
+  }
+
+  if (
+    type === "bigint" ||
+    type === "integer" ||
+    type === "numeric"
+  ) {
+    await pool.query(
+      `ALTER TABLE "${table}"
+       ALTER COLUMN "${column}"
+       TYPE TIMESTAMPTZ
+       USING CASE
+         WHEN "${column}" IS NULL THEN NULL
+         ELSE to_timestamp(
+           "${column}"::double precision / 1000.0
+         )
+       END`
+    );
+
+    return;
+  }
+
+  if (
+    type === "text" ||
+    type === "character varying"
+  ) {
+    await pool.query(
+      `ALTER TABLE "${table}"
+       ALTER COLUMN "${column}"
+       TYPE TIMESTAMPTZ
+       USING CASE
+         WHEN "${column}" IS NULL THEN NULL
+         WHEN btrim("${column}"::text) ~ '^[0-9]{10,16}$'
+           THEN to_timestamp(
+             "${column}"::double precision / 1000.0
+           )
+         ELSE "${column}"::timestamptz
+       END`
+    );
+
+    return;
+  }
+
+  if (type === "date") {
+    await pool.query(
+      `ALTER TABLE "${table}"
+       ALTER COLUMN "${column}"
+       TYPE TIMESTAMPTZ
+       USING "${column}"::timestamptz`
+    );
+
+    return;
+  }
+
+  throw new Error(
+    `Unsupported timestamp column type: ${table}.${column} (${type})`
+  );
+}
+
+async function fixTimestampColumns() {
+  const columns = [
+    ["invites", "created_at"],
+    ["invites", "used_at"],
+    ["promoters", "created_at"],
+    ["submissions", "created_at"],
+    ["submissions", "updated_at"],
+  ];
+
+  for (const [table, column] of columns) {
+    await fixTimestampColumn(table, column);
+  }
+
+  console.log("Timestamp columns checked and migrated.");
+}
+
 async function initDatabase() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS invites (
       code TEXT PRIMARY KEY,
       used BOOLEAN NOT NULL DEFAULT FALSE,
       promoter_id TEXT,
-      created_at BIGINT NOT NULL,
-      used_at BIGINT
+      created_at TIMESTAMPTZ NOT NULL,
+      used_at TIMESTAMPTZ
     )
   `);
 
@@ -236,7 +340,7 @@ async function initDatabase() {
       chat_id TEXT NOT NULL,
       invite_code TEXT,
       webhook_secret_hash TEXT,
-      created_at BIGINT NOT NULL
+      created_at TIMESTAMPTZ NOT NULL
     )
   `);
 
@@ -245,15 +349,16 @@ async function initDatabase() {
       submission_id TEXT PRIMARY KEY,
       promoter_id TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
-      created_at BIGINT NOT NULL,
-      updated_at BIGINT
+      created_at TIMESTAMPTZ NOT NULL,
+      updated_at TIMESTAMPTZ
     )
   `);
+
+  await fixTimestampColumns();
 
   console.log("PostgreSQL tables are ready.");
 }
 
-// IMPORTANT:
 // There is no default/admin bot fallback.
 // Every customer application must have a valid promoter referral.
 async function getBotConfig(promoterId) {
@@ -436,7 +541,7 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// Admin verification for website dashboard.
+// Admin verification
 app.post("/api/admin/verify", (req, res) => {
   if (!ADMIN_SECRET) {
     return res.status(503).json({
@@ -455,8 +560,7 @@ app.post("/api/admin/verify", (req, res) => {
   return res.json({ ok: true });
 });
 
-// Admin creates promoter invitation links.
-// This route does not send Telegram customer notifications.
+// Admin creates single-use promoter invitation links.
 app.post("/api/admin/create-invite", async (req, res) => {
   if (!adminAuthorized(req)) {
     return res.status(401).json({
@@ -476,7 +580,7 @@ app.post("/api/admin/create-invite", async (req, res) => {
          VALUES ($1, FALSE, $2)
          ON CONFLICT (code) DO NOTHING
          RETURNING code`,
-        [candidate, Date.now()]
+        [candidate, new Date()]
       );
 
       if (result.rows.length) {
@@ -603,12 +707,9 @@ app.post("/api/register-promoter", async (req, res) => {
     });
   }
 
+  // Verify the Telegram bot token before using the invitation.
   try {
-    await telegramRequest(
-      cleanToken,
-      "getMe",
-      {}
-    );
+    await telegramRequest(cleanToken, "getMe", {});
   } catch (err) {
     return res.status(400).json({
       ok: false,
@@ -621,13 +722,22 @@ app.post("/api/register-promoter", async (req, res) => {
 
   const webhookSecretHash = hashSecret(webhookSecret);
   const encryptedToken = encrypt(cleanToken);
-  const now = Date.now();
+  const now = new Date();
+
+  const baseUrl = getBaseUrl(req);
+  const shareUrl = `${baseUrl}/?ref=${key}`;
+  const webhookUrl = `${baseUrl}/telegram/webhook/${key}`;
 
   const client = await pool.connect();
 
+  let transactionStarted = false;
+  let webhookConfigured = false;
+
   try {
     await client.query("BEGIN");
+    transactionStarted = true;
 
+    // Lock the invitation so two people cannot use it simultaneously.
     const inviteRes = await client.query(
       `SELECT code, used
        FROM invites
@@ -638,6 +748,7 @@ app.post("/api/register-promoter", async (req, res) => {
 
     if (!inviteRes.rows.length) {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(404).json({
         ok: false,
@@ -647,6 +758,7 @@ app.post("/api/register-promoter", async (req, res) => {
 
     if (inviteRes.rows[0].used) {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(409).json({
         ok: false,
@@ -664,6 +776,7 @@ app.post("/api/register-promoter", async (req, res) => {
 
     if (existing.rows.length) {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(409).json({
         ok: false,
@@ -671,12 +784,17 @@ app.post("/api/register-promoter", async (req, res) => {
       });
     }
 
-    const hasIdCol = await tableHasColumn(
-      "promoters",
-      "id"
+    const idColumn = await client.query(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM information_schema.columns
+         WHERE table_schema = 'public'
+           AND table_name = 'promoters'
+           AND column_name = 'id'
+       ) AS found`
     );
 
-    if (hasIdCol) {
+    if (idColumn.rows[0].found) {
       await client.query(
         `INSERT INTO promoters
          (id, promoter_id, bot_token, chat_id,
@@ -709,40 +827,7 @@ app.post("/api/register-promoter", async (req, res) => {
       );
     }
 
-    await client.query(
-      `UPDATE invites
-       SET used = TRUE,
-           promoter_id = $1,
-           used_at = $2
-       WHERE code = $3`,
-      [key, now, cleanInvite]
-    );
-
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-
-    console.error(
-      "Register promoter error:",
-      err.message
-    );
-
-    return res.status(500).json({
-      ok: false,
-      error: "Database error registering promoter.",
-    });
-  } finally {
-    client.release();
-  }
-
-  const baseUrl = getBaseUrl(req);
-
-  const shareUrl = `${baseUrl}/?ref=${key}`;
-
-  const webhookUrl =
-    `${baseUrl}/telegram/webhook/${key}`;
-
-  try {
+    // Configure Telegram before consuming the invitation.
     await telegramRequest(
       cleanToken,
       "setWebhook",
@@ -753,6 +838,63 @@ app.post("/api/register-promoter", async (req, res) => {
       }
     );
 
+    webhookConfigured = true;
+
+    // Only mark the invitation as used after webhook setup succeeds.
+    await client.query(
+      `UPDATE invites
+       SET used = TRUE,
+           promoter_id = $1,
+           used_at = $2
+       WHERE code = $3`,
+      [key, now, cleanInvite]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+  } catch (err) {
+    if (transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Registration rollback error:", rollbackError.message);
+      }
+    }
+
+    console.error(
+      "Register promoter error:",
+      err.message
+    );
+
+    // Remove a webhook if database registration did not complete.
+    if (webhookConfigured) {
+      try {
+        await telegramRequest(
+          cleanToken,
+          "deleteWebhook",
+          { drop_pending_updates: false }
+        );
+      } catch (cleanupError) {
+        console.error(
+          "Webhook cleanup error:",
+          cleanupError.message
+        );
+      }
+    }
+
+    return res.status(500).json({
+      ok: false,
+      error: "Could not complete promoter registration. Please try again.",
+    });
+
+  } finally {
+    client.release();
+  }
+
+  // Send the referral link to the promoter.
+  // A messaging failure does not undo a successful registration.
+  try {
     await telegramRequest(
       cleanToken,
       "sendMessage",
@@ -766,7 +908,7 @@ app.post("/api/register-promoter", async (req, res) => {
     );
   } catch (err) {
     console.error(
-      "Telegram setup after registration:",
+      "Promoter welcome message error:",
       err.message
     );
   }
@@ -861,7 +1003,7 @@ app.post("/api/submit", async (req, res) => {
       [
         submissionId,
         config.promoterId,
-        Date.now(),
+        new Date(),
       ]
     );
 
@@ -891,6 +1033,7 @@ app.post("/api/submit", async (req, res) => {
       submissionId,
       promoterId: config.promoterId,
     });
+
   } catch (err) {
     console.error("Submit error:", err.message);
 
@@ -937,6 +1080,7 @@ app.get(
         ok: true,
         submission: result.rows[0],
       });
+
     } catch (err) {
       console.error(
         "Submission status error:",
@@ -1029,7 +1173,7 @@ app.post(
          RETURNING submission_id`,
         [
           status,
-          Date.now(),
+          new Date(),
           submissionId,
           config.promoterId,
         ]
@@ -1079,6 +1223,7 @@ app.post(
       }
 
       return res.sendStatus(200);
+
     } catch (err) {
       console.error(
         "Telegram webhook error:",
