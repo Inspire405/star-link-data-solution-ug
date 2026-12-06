@@ -353,7 +353,7 @@ async function initDatabase() {
     )
   `);
 
-  // Fix the existing database where the name column is required.
+  // Ensure the promoter name column exists.
   await pool.query(`
     ALTER TABLE promoters
     ADD COLUMN IF NOT EXISTS name TEXT
@@ -369,6 +369,15 @@ async function initDatabase() {
     ALTER TABLE promoters
     ALTER COLUMN name SET NOT NULL
   `);
+
+  // Phone number is not required for promoter registration.
+  // Make the existing phone column optional if it exists.
+  if (await tableHasColumn("promoters", "phone")) {
+    await pool.query(`
+      ALTER TABLE promoters
+      ALTER COLUMN phone DROP NOT NULL
+    `);
+  }
 
   await fixTimestampColumns();
 
