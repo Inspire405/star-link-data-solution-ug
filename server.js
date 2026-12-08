@@ -218,7 +218,6 @@ async function tableHasColumn(table, column) {
   return result.rows[0].found;
 }
 
-// Migrate older timestamp formats safely.
 async function fixTimestampColumn(table, column) {
   const allowedTables = new Set([
     "invites",
@@ -353,7 +352,6 @@ async function initDatabase() {
     )
   `);
 
-  // Ensure the promoter name column exists.
   await pool.query(`
     ALTER TABLE promoters
     ADD COLUMN IF NOT EXISTS name TEXT
@@ -370,7 +368,6 @@ async function initDatabase() {
     ALTER COLUMN name SET NOT NULL
   `);
 
-  // Phone number is not required for promoter registration.
   if (await tableHasColumn("promoters", "phone")) {
     await pool.query(`
       ALTER TABLE promoters
@@ -378,8 +375,6 @@ async function initDatabase() {
     `);
   }
 
-  // Referral code is not required because promoter_id
-  // is used to generate and identify customer referral links.
   if (await tableHasColumn("promoters", "referral_code")) {
     await pool.query(`
       ALTER TABLE promoters
@@ -628,6 +623,198 @@ app.post("/api/admin/create-invite", async (req, res) => {
   }
 });
 
+/*
+  ADMIN: CONNECT A NEW TELEGRAM BOT TO AN EXISTING PROMOTER.
+
+  This updates only bot_token, chat_id and webhook_secret_hash.
+  It does not create a promoter or change the referral ID.
+*/
+app.post("/api/admin/update-promoter-bot", async (req, res) => {
+  if (!adminAuthorized(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: "Invalid admin secret.",
+    });
+  }
+
+  const promoterId = normalizePromoterId(req.body?.promoterId);
+  const newToken = String(req.body?.botToken || "").trim();
+  const newChatId = String(req.body?.chatId || "").trim();
+
+  if (!promoterId || promoterId === "default") {
+    return res.status(400).json({
+      ok: false,
+      error: "A valid existing promoter ID is required.",
+    });
+  }
+
+  if (!newToken || !newChatId) {
+    return res.status(400).json({
+      ok: false,
+      error: "The new bot token and chat ID are required.",
+    });
+  }
+
+  if (!/^-?\d+$/.test(newChatId)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Enter a valid numeric Telegram chat ID.",
+    });
+  }
+
+  let newBotInfo;
+
+  try {
+    newBotInfo = await telegramRequest(newToken, "getMe", {});
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: "The new Telegram bot token is invalid.",
+    });
+  }
+
+  const webhookSecret = crypto.randomBytes(32).toString("base64url");
+  const webhookSecretHash = hashSecret(webhookSecret);
+  const encryptedToken = encrypt(newToken);
+
+  const baseUrl = getBaseUrl(req);
+  const webhookUrl =
+    `${baseUrl}/telegram/webhook/${encodeURIComponent(promoterId)}`;
+
+  const client = await pool.connect();
+
+  let transactionStarted = false;
+  let newWebhookConfigured = false;
+
+  try {
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    const existing = await client.query(
+      `SELECT promoter_id, bot_token
+       FROM promoters
+       WHERE lower(btrim(promoter_id)) = $1
+       FOR UPDATE`,
+      [promoterId]
+    );
+
+    if (!existing.rows.length) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(404).json({
+        ok: false,
+        error: "The existing promoter account was not found.",
+      });
+    }
+
+    const oldToken = decrypt(existing.rows[0].bot_token);
+
+    let oldBotInfo;
+
+    try {
+      oldBotInfo = await telegramRequest(oldToken, "getMe", {});
+    } catch (err) {
+      throw new Error(
+        "The currently connected bot could not be verified. No changes were made."
+      );
+    }
+
+    if (String(oldBotInfo.id) === String(newBotInfo.id)) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        ok: false,
+        error:
+          "This is the same Telegram bot currently connected to the promoter. Use the separate new Star Link bot so the DRC Loans bot remains untouched.",
+      });
+    }
+
+    // Verify that the new bot can message the supplied chat ID.
+    await telegramRequest(newToken, "sendMessage", {
+      chat_id: newChatId,
+      text:
+        "Star Link bot connection check.\n\n" +
+        "If you can read this message, the new bot chat ID is correct.",
+    });
+
+    // Configure the NEW bot only. The old bot's webhook is not changed.
+    await telegramRequest(newToken, "setWebhook", {
+      url: webhookUrl,
+      secret_token: webhookSecret,
+      allowed_updates: ["callback_query"],
+    });
+
+    newWebhookConfigured = true;
+
+    // Preserve promoter_id, name, invite_code and created_at.
+    await client.query(
+      `UPDATE promoters
+       SET bot_token = $1,
+           chat_id = $2,
+           webhook_secret_hash = $3
+       WHERE lower(btrim(promoter_id)) = $4`,
+      [
+        encryptedToken,
+        newChatId,
+        webhookSecretHash,
+        promoterId,
+      ]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    console.log(
+      `Promoter bot updated successfully for ${promoterId}. New bot username: @${newBotInfo.username || "unknown"}`
+    );
+
+    return res.json({
+      ok: true,
+      promoterId,
+      botUsername: newBotInfo.username || "",
+      webhookUrl,
+      message: "The existing promoter bot was updated successfully.",
+    });
+  } catch (err) {
+    if (transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error(
+          "Bot update rollback error:",
+          rollbackError.message
+        );
+      }
+    }
+
+    console.error("Promoter bot update error:", err.message);
+
+    // If saving failed after setting the new bot webhook, remove only
+    // the NEW bot webhook. Never change or delete the old DRC bot webhook.
+    if (newWebhookConfigured) {
+      try {
+        await telegramRequest(newToken, "deleteWebhook", {
+          drop_pending_updates: false,
+        });
+      } catch (cleanupError) {
+        console.error(
+          "New bot webhook cleanup error:",
+          cleanupError.message
+        );
+      }
+    }
+
+    return res.status(500).json({
+      ok: false,
+      error: err.message || "Could not update the promoter bot.",
+    });
+  } finally {
+    client.release();
+  }
+});
+
 // Check invitation status.
 app.get("/api/invite-status", async (req, res) => {
   const code = cleanText(req.query.code, 40).toUpperCase();
@@ -712,7 +899,6 @@ app.post("/api/register-promoter", async (req, res) => {
     });
   }
 
-  // Verify the Telegram bot token before using the invitation.
   try {
     await telegramRequest(cleanToken, "getMe", {});
   } catch (err) {
@@ -740,7 +926,6 @@ app.post("/api/register-promoter", async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Lock the invitation so it cannot be used twice.
     const inviteRes = await client.query(
       `SELECT code, used
        FROM invites
@@ -787,9 +972,8 @@ app.post("/api/register-promoter", async (req, res) => {
       });
     }
 
-    // Detect whether the existing table has an ID column.
     const idColumn = await client.query(
-      `SELECT data_type, column_default, is_nullable
+      `SELECT data_type
        FROM information_schema.columns
        WHERE table_schema = 'public'
          AND table_name = 'promoters'
@@ -835,20 +1019,14 @@ app.post("/api/register-promoter", async (req, res) => {
       );
     }
 
-    // Configure the independent Telegram bot.
-    await telegramRequest(
-      cleanToken,
-      "setWebhook",
-      {
-        url: webhookUrl,
-        secret_token: webhookSecret,
-        allowed_updates: ["callback_query"],
-      }
-    );
+    await telegramRequest(cleanToken, "setWebhook", {
+      url: webhookUrl,
+      secret_token: webhookSecret,
+      allowed_updates: ["callback_query"],
+    });
 
     webhookConfigured = true;
 
-    // Consume the invitation only after successful webhook setup.
     await client.query(
       `UPDATE invites
        SET used = TRUE,
@@ -876,11 +1054,9 @@ app.post("/api/register-promoter", async (req, res) => {
 
     if (webhookConfigured) {
       try {
-        await telegramRequest(
-          cleanToken,
-          "deleteWebhook",
-          { drop_pending_updates: false }
-        );
+        await telegramRequest(cleanToken, "deleteWebhook", {
+          drop_pending_updates: false,
+        });
       } catch (cleanupError) {
         console.error(
           "Webhook cleanup error:",
@@ -897,25 +1073,16 @@ app.post("/api/register-promoter", async (req, res) => {
     client.release();
   }
 
-  // Send the referral link to the promoter.
-  // A messaging failure does not undo a successful registration.
   try {
-    await telegramRequest(
-      cleanToken,
-      "sendMessage",
-      {
-        chat_id: cleanChatId,
-        text:
-          "Your independent promoter bot is connected!\n\n" +
-          "Your customer referral link:\n" +
-          shareUrl,
-      }
-    );
+    await telegramRequest(cleanToken, "sendMessage", {
+      chat_id: cleanChatId,
+      text:
+        "Your independent promoter bot is connected!\n\n" +
+        "Your customer referral link:\n" +
+        shareUrl,
+    });
   } catch (err) {
-    console.error(
-      "Promoter welcome message error:",
-      err.message
-    );
+    console.error("Promoter welcome message error:", err.message);
   }
 
   return res.json({
@@ -1006,26 +1173,22 @@ app.post("/api/submit", async (req, res) => {
       ]
     );
 
-    await telegramRequest(
-      config.botToken,
-      "sendMessage",
-      {
-        chat_id: config.chatId,
-        text: messageText,
-        reply_markup: {
-          inline_keyboard: [[
-            {
-              text: "✅ Accept",
-              callback_data: `accept:${submissionId}`,
-            },
-            {
-              text: "❌ Reject",
-              callback_data: `reject:${submissionId}`,
-            },
-          ]],
-        },
-      }
-    );
+    await telegramRequest(config.botToken, "sendMessage", {
+      chat_id: config.chatId,
+      text: messageText,
+      reply_markup: {
+        inline_keyboard: [[
+          {
+            text: "✅ Accept",
+            callback_data: `accept:${submissionId}`,
+          },
+          {
+            text: "❌ Reject",
+            callback_data: `reject:${submissionId}`,
+          },
+        ]],
+      },
+    });
 
     return res.json({
       ok: true,
@@ -1043,177 +1206,165 @@ app.post("/api/submit", async (req, res) => {
 });
 
 // Check application decision.
-app.get(
-  "/api/submission-status/:submissionId",
-  async (req, res) => {
-    const submissionId = cleanText(req.params.submissionId, 40);
+app.get("/api/submission-status/:submissionId", async (req, res) => {
+  const submissionId = cleanText(req.params.submissionId, 40);
 
-    if (!submissionId) {
-      return res.status(400).json({
-        ok: false,
-        error: "Missing submission ID.",
-      });
-    }
-
-    try {
-      const result = await pool.query(
-        `SELECT submission_id, promoter_id, status, updated_at
-         FROM submissions
-         WHERE submission_id = $1
-         LIMIT 1`,
-        [submissionId]
-      );
-
-      if (!result.rows.length) {
-        return res.status(404).json({
-          ok: false,
-          error: "Submission not found.",
-        });
-      }
-
-      return res.json({
-        ok: true,
-        submission: result.rows[0],
-      });
-    } catch (err) {
-      console.error("Submission status error:", err.message);
-
-      return res.status(500).json({
-        ok: false,
-        error: "Database error.",
-      });
-    }
+  if (!submissionId) {
+    return res.status(400).json({
+      ok: false,
+      error: "Missing submission ID.",
+    });
   }
-);
+
+  try {
+    const result = await pool.query(
+      `SELECT submission_id, promoter_id, status, updated_at
+       FROM submissions
+       WHERE submission_id = $1
+       LIMIT 1`,
+      [submissionId]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({
+        ok: false,
+        error: "Submission not found.",
+      });
+    }
+
+    return res.json({
+      ok: true,
+      submission: result.rows[0],
+    });
+  } catch (err) {
+    console.error("Submission status error:", err.message);
+
+    return res.status(500).json({
+      ok: false,
+      error: "Database error.",
+    });
+  }
+});
 
 // Independent Telegram webhook for each promoter.
-app.post(
-  "/telegram/webhook/:promoterId",
-  async (req, res) => {
-    try {
-      const config = await getBotConfig(req.params.promoterId);
+app.post("/telegram/webhook/:promoterId", async (req, res) => {
+  try {
+    const config = await getBotConfig(req.params.promoterId);
 
-      if (!config) {
-        return res.sendStatus(404);
-      }
+    if (!config) {
+      return res.sendStatus(404);
+    }
 
-      const suppliedSecret =
-        req.get("X-Telegram-Bot-Api-Secret-Token") || "";
+    const suppliedSecret =
+      req.get("X-Telegram-Bot-Api-Secret-Token") || "";
 
-      if (
-        !config.webhookSecretHash ||
-        !safeEqual(
-          hashSecret(suppliedSecret),
-          config.webhookSecretHash
-        )
-      ) {
-        return res.sendStatus(403);
-      }
-
-      const callback = req.body && req.body.callback_query;
-
-      if (!callback || !callback.id) {
-        return res.sendStatus(200);
-      }
-
-      const callbackChatId = String(
-        callback.message?.chat?.id || ""
+    if (
+      !config.webhookSecretHash ||
+      !safeEqual(
+        hashSecret(suppliedSecret),
+        config.webhookSecretHash
+      )
+    ) {
+      console.error(
+        `Telegram webhook secret validation failed for ${config.promoterId}.`
       );
+      return res.sendStatus(403);
+    }
 
-      if (callbackChatId !== config.chatId) {
-        return res.sendStatus(403);
-      }
+    const callback = req.body && req.body.callback_query;
 
-      const parts = String(callback.data || "").split(":");
-      const action = parts[0];
-      const submissionId = parts[1] || "";
-
-      const status =
-        action === "accept"
-          ? "accepted"
-          : action === "reject"
-            ? "rejected"
-            : null;
-
-      if (!status || !submissionId) {
-        await telegramRequest(
-          config.botToken,
-          "answerCallbackQuery",
-          {
-            callback_query_id: callback.id,
-            text: "Unknown action.",
-          }
-        );
-
-        return res.sendStatus(200);
-      }
-
-      const update = await pool.query(
-        `UPDATE submissions
-         SET status = $1,
-             updated_at = $2
-         WHERE submission_id = $3
-           AND lower(btrim(promoter_id)) = lower(btrim($4))
-           AND status = 'pending'
-         RETURNING submission_id`,
-        [
-          status,
-          new Date(),
-          submissionId,
-          config.promoterId,
-        ]
-      );
-
-      const changed = update.rows.length > 0;
-
-      await telegramRequest(
-        config.botToken,
-        "answerCallbackQuery",
-        {
-          callback_query_id: callback.id,
-          text: changed
-            ? `Marked ${status.toUpperCase()}.`
-            : "This submission has already been decided.",
-          show_alert: false,
-        }
-      );
-
-      if (
-        changed &&
-        callback.message?.chat &&
-        callback.message?.message_id
-      ) {
-        const originalText =
-          callback.message.text ||
-          callback.message.caption ||
-          "Application";
-
-        const decision =
-          status === "accepted"
-            ? "✅ ACCEPTED"
-            : "❌ REJECTED";
-
-        await telegramRequest(
-          config.botToken,
-          "editMessageText",
-          {
-            chat_id: callback.message.chat.id,
-            message_id: callback.message.message_id,
-            text: `${originalText}\n\nDecision: ${decision}`,
-            reply_markup: {
-              inline_keyboard: [],
-            },
-          }
-        );
-      }
-
-      return res.sendStatus(200);
-    } catch (err) {
-      console.error("Telegram webhook error:", err.message);
+    if (!callback || !callback.id) {
       return res.sendStatus(200);
     }
+
+    const callbackChatId = String(
+      callback.message?.chat?.id || ""
+    );
+
+    if (callbackChatId !== config.chatId) {
+      return res.sendStatus(403);
+    }
+
+    const parts = String(callback.data || "").split(":");
+    const action = parts[0];
+    const submissionId = parts[1] || "";
+
+    const status =
+      action === "accept"
+        ? "accepted"
+        : action === "reject"
+          ? "rejected"
+          : null;
+
+    if (!status || !submissionId) {
+      await telegramRequest(config.botToken, "answerCallbackQuery", {
+        callback_query_id: callback.id,
+        text: "Unknown action.",
+      });
+
+      return res.sendStatus(200);
+    }
+
+    const update = await pool.query(
+      `UPDATE submissions
+       SET status = $1,
+           updated_at = $2
+       WHERE submission_id = $3
+         AND lower(btrim(promoter_id)) = lower(btrim($4))
+         AND status = 'pending'
+       RETURNING submission_id`,
+      [
+        status,
+        new Date(),
+        submissionId,
+        config.promoterId,
+      ]
+    );
+
+    const changed = update.rows.length > 0;
+
+    await telegramRequest(config.botToken, "answerCallbackQuery", {
+      callback_query_id: callback.id,
+      text: changed
+        ? `Marked ${status.toUpperCase()}.`
+        : "This submission has already been decided.",
+      show_alert: false,
+    });
+
+    if (
+      changed &&
+      callback.message?.chat &&
+      callback.message?.message_id
+    ) {
+      const originalText =
+        callback.message.text ||
+        callback.message.caption ||
+        "Application";
+
+      const decision =
+        status === "accepted"
+          ? "✅ ACCEPTED"
+          : "❌ REJECTED";
+
+      await telegramRequest(config.botToken, "editMessageText", {
+        chat_id: callback.message.chat.id,
+        message_id: callback.message.message_id,
+        text: `${originalText}\n\nDecision: ${decision}`,
+        reply_markup: {
+          inline_keyboard: [],
+        },
+      });
+    }
+
+    return res.sendStatus(200);
+  } catch (err) {
+    console.error(
+      "Telegram webhook error:",
+      err.stack || err.message
+    );
+    return res.sendStatus(200);
   }
-);
+});
 
 // Serve the website.
 app.get("/{*splat}", (req, res, next) => {
@@ -1247,9 +1398,7 @@ async function start() {
     );
 
     console.log("Independent promoter bot routing is enabled.");
-    console.log(
-      "Default admin Telegram application notifications are disabled."
-    );
+    console.log("Default admin Telegram application notifications are disabled.");
   });
 }
 
