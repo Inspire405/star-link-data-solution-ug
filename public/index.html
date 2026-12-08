@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#071952">
+  <meta name="theme-color" content="#041236">
   <title>STAR LINK DATA SOLUTION UG</title>
 
   <style>
@@ -11,77 +11,211 @@
 
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #eef3fb;
+      font-family: Arial, Helvetica, sans-serif;
+      background: radial-gradient(circle at top, #0b2c7a 0%, #051640 55%, #030d29 100%);
       color: #17233b;
+      min-height: 100vh;
     }
 
-    header {
-      background: linear-gradient(135deg, #071952, #123c91);
-      color: white;
-      text-align: center;
-      padding: 28px 15px;
+    .page-shell {
+      width: min(540px, 100%);
+      margin: 0 auto;
+      background: linear-gradient(180deg, #061846 0%, #041238 42%, #071f5c 100%);
+      min-height: 100vh;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.45);
+      overflow-x: hidden;
     }
 
-    header h1 {
-      margin: 0;
-      font-size: 25px;
-      letter-spacing: 1px;
+    /* TOP BAR */
+    .topbar {
+      background: linear-gradient(180deg, #071947 0%, #04102e 100%);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .topbar-brands {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       cursor: pointer;
       user-select: none;
+      min-width: 0;
     }
 
-    header p {
-      margin: 9px 0 0;
-      color: #d8e5ff;
-      font-size: 14px;
-    }
-
-    .container {
-      width: min(920px, 94%);
-      margin: 22px auto;
-    }
-
-    .section {
-      background: white;
-      border-radius: 15px;
-      padding: 22px;
-      box-shadow: 0 5px 20px #13264a12;
-      margin-bottom: 20px;
-    }
-
-    .banner {
-      background: linear-gradient(180deg, #173a99 0%, #102b78 100%);
-      border: 2px solid #4d79e8;
-      border-radius: 18px;
-      padding: 24px 18px;
-      box-shadow: 0 8px 24px rgba(7, 25, 82, 0.28);
-      margin-bottom: 20px;
-      text-align: center;
+    .sl-brand {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
       color: #ffffff;
-    }
-
-    .banner-title {
-      margin: 0;
-      font-size: clamp(24px, 6vw, 34px);
       font-weight: 900;
-      line-height: 1.15;
+      line-height: 1;
       letter-spacing: 0.5px;
-      color: #ffffff;
-      text-transform: uppercase;
     }
 
-    .banner-uganda {
-      margin-top: 6px;
-      font-size: clamp(24px, 6vw, 34px);
+    .sl-brand svg {
+      width: 42px;
+      height: 16px;
+      fill: #ffffff;
+    }
+
+    .sl-brand span {
+      font-size: 7px;
+      letter-spacing: 1.2px;
+      margin-top: 2px;
+    }
+
+    .brand-sep {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .mtn-pill {
+      background: #ffcb05;
+      color: #07224d;
       font-weight: 900;
-      line-height: 1.15;
-      color: #ffbe2e;
-      letter-spacing: 0.6px;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1.5px solid #0056a8;
+      letter-spacing: 0.4px;
+      line-height: 1;
+    }
+
+    .momo-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #ffcb05;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: -0.2px;
+    }
+
+    .momo-mini-box {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #0066cc, #ffcb05);
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      font-size: 9px;
+      color: #ffffff;
+      font-weight: 900;
+    }
+
+    .menu-btn {
+      width: 36px;
+      height: 32px;
+      margin: 0;
+      padding: 0;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .menu-btn span {
+      display: block;
+      width: 16px;
+      height: 2px;
+      background: #ffffff;
+      border-radius: 2px;
+    }
+
+    /* HERO BANNER */
+    .hero-banner {
+      position: relative;
+      padding: 16px 14px 14px;
+      background:
+        linear-gradient(180deg, rgba(16, 38, 104, 0.35) 0%, rgba(190, 92, 48, 0.42) 52%, rgba(5, 21, 64, 0.94) 100%),
+        linear-gradient(135deg, #1b3b99 0%, #3b4b9c 42%, #c9643b 76%, #13317a 100%);
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .skyline-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
+    }
+
+    .dish-badge {
+      width: 78px;
+      height: 68px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-headings {
+      flex: 1;
+      text-align: center;
+    }
+
+    .hero-main-title {
+      margin: 0;
+      font-size: clamp(22px, 6.2vw, 31px);
+      font-weight: 900;
+      line-height: 1.02;
+      color: #ffffff;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      text-shadow: 0 3px 0 #071952, 0 6px 14px rgba(0, 0, 0, 0.55);
+    }
+
+    .hero-sub-title {
+      margin: 2px 0 0;
+      font-size: clamp(21px, 6vw, 29px);
+      font-weight: 900;
+      line-height: 1.04;
+      color: #ffcf1b;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      text-shadow: 0 3px 0 #071952, 0 6px 14px rgba(0, 0, 0, 0.6);
+    }
+
+    .hero-ug-line {
+      margin-top: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: clamp(22px, 6.2vw, 30px);
+      font-weight: 900;
+      line-height: 1.05;
+      color: #ffcf1b;
+      text-transform: uppercase;
+      text-shadow: 0 3px 0 #071952, 0 6px 14px rgba(0, 0, 0, 0.6);
     }
 
     .ug-flag {
@@ -92,9 +226,10 @@
       height: 20px;
       border-radius: 3px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.7);
       position: relative;
       flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
 
     .ug-flag span {
@@ -116,37 +251,89 @@
       height: 8px;
       border-radius: 50%;
       background: #ffffff;
-      border: 1.5px solid #333333;
+      border: 1.5px solid #222222;
     }
 
-    .banner-pill {
+    .hero-tagline-ribbon {
       display: inline-block;
-      margin-top: 14px;
-      padding: 7px 16px;
-      border-radius: 999px;
-      background: #ffc414;
-      color: #111827;
+      margin-top: 8px;
+      padding: 5px 14px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #ffe033 0%, #f5b800 100%);
+      color: #08183b;
+      font-size: clamp(9.5px, 2.7vw, 11.5px);
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      transform: rotate(-1.5deg);
+    }
+
+    .hero-in-uganda-wrap {
+      margin-top: 6px;
+    }
+
+    .hero-in-uganda {
+      display: inline-block;
+      padding: 4px 18px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #d90000 0%, #071952 24%, #071952 76%, #fcdc04 100%);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffcf1b;
       font-size: 12px;
       font-weight: 900;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.6px;
       text-transform: uppercase;
     }
 
-    .banner-sub-wrap {
+    .stage-pill-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
       margin-top: 10px;
     }
 
-    .banner-sub {
-      display: inline-block;
-      padding: 6px 16px;
-      border-radius: 999px;
-      background: #0a1f5c;
-      border: 1.5px solid #ffc414;
-      color: #ffc414;
+    .stage-pill-bar::before,
+    .stage-pill-bar::after {
+      content: "";
+      flex: 1;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #ffd41f);
+    }
+
+    .stage-pill-bar::after {
+      background: linear-gradient(90deg, #ffd41f, transparent);
+    }
+
+    .stage-pill {
+      background: linear-gradient(180deg, #ffe135 0%, #f2b700 100%);
+      color: #071638;
       font-size: 13px;
       font-weight: 900;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
+      padding: 6px 18px;
+      border-radius: 999px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+
+    .container {
+      padding: 12px 12px 18px;
+    }
+
+    .section {
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.22);
+      margin-bottom: 16px;
+    }
+
+    .packages-section {
+      background: transparent;
+      box-shadow: none;
+      padding: 0;
+      margin-bottom: 12px;
     }
 
     .section h2 {
@@ -156,6 +343,220 @@
 
     .step-panel { display: none; }
     .step-panel.active { display: block; }
+
+    /* COLOR-CODED PACKAGE GRID */
+    .packages {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 11px;
+    }
+
+    .pkg-card {
+      --hdr-top: #26a63a;
+      --hdr-bot: #116b22;
+      --pill-top: #28b441;
+      --pill-bot: #0f681f;
+      --border-glow: #6ef082;
+      --cta-bg: #ffcf1b;
+      --cta-hover: #ffd94a;
+      --cta-color: #071638;
+      --cta-ring: #b88200;
+      background: linear-gradient(180deg, #ffffff 0%, #f2f6ff 100%);
+      border-radius: 16px;
+      padding: 4px;
+      border: 2px solid var(--border-glow);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      text-align: center;
+    }
+
+    .pkg-card:hover,
+    .pkg-card.selected {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(255, 207, 27, 0.28);
+    }
+
+    .pkg-card[data-theme="standard"] {
+      --hdr-top: #2185ff;
+      --hdr-bot: #0b46b8;
+      --pill-top: #258aff;
+      --pill-bot: #0a42b0;
+      --border-glow: #75b8ff;
+    }
+
+    .pkg-card[data-theme="premium"] {
+      --hdr-top: #ffb800;
+      --hdr-bot: #c97200;
+      --pill-top: #ffbe0b;
+      --pill-bot: #c46d00;
+      --border-glow: #ffe07d;
+    }
+
+    .pkg-card[data-theme="ultra"] {
+      --hdr-top: #ff2a2a;
+      --hdr-bot: #a60808;
+      --pill-top: #ff3030;
+      --pill-bot: #9e0707;
+      --border-glow: #ff8787;
+    }
+
+    .pkg-card[data-theme="business"] {
+      --hdr-top: #9e2bff;
+      --hdr-bot: #580aa8;
+      --pill-top: #a333ff;
+      --pill-bot: #52089e;
+      --border-glow: #cf94ff;
+    }
+
+    .pkg-card[data-theme="unlimited"] {
+      --hdr-top: #555c68;
+      --hdr-bot: #22262e;
+      --pill-top: #4b525e;
+      --pill-bot: #1b1f26;
+      --border-glow: #b8c2d1;
+    }
+
+    .pkg-header {
+      background: linear-gradient(180deg, var(--hdr-top) 0%, var(--hdr-bot) 100%);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 7px 8px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .pkg-body {
+      padding: 10px 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pkg-gb {
+      font-size: clamp(22px, 6vw, 27px);
+      font-weight: 900;
+      color: #08193d;
+      line-height: 1;
+      letter-spacing: -0.4px;
+    }
+
+    .pkg-unit {
+      font-size: 10px;
+      font-weight: 900;
+      color: #2b3b5c;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      margin-top: -2px;
+    }
+
+    .pkg-price-pill {
+      width: 100%;
+      background: linear-gradient(180deg, var(--pill-top) 0%, var(--pill-bot) 100%);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 6px 8px;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 3px 6px rgba(0, 0, 0, 0.22);
+      line-height: 1.1;
+    }
+
+    .pkg-price-main {
+      display: block;
+      font-size: clamp(13px, 3.6vw, 16px);
+      font-weight: 900;
+      letter-spacing: -0.2px;
+    }
+
+    .pkg-price-sub {
+      display: block;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      opacity: 0.92;
+      margin-top: 1px;
+    }
+
+    .buy-plan-btn {
+      width: 100%;
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: var(--cta-bg);
+      color: var(--cta-color);
+      border: 1.5px solid var(--cta-ring);
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .buy-plan-btn:hover {
+      background: var(--cta-hover);
+      color: var(--cta-color);
+      transform: scale(1.02);
+    }
+
+    /* BOTTOM FEATURE STRIP */
+    .features-strip {
+      margin-top: 12px;
+      background: linear-gradient(180deg, #09215c 0%, #051336 100%);
+      border: 1.5px solid #e6b800;
+      border-radius: 12px;
+      padding: 10px 6px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      text-align: center;
+      color: #ffffff;
+    }
+
+    .feature-col {
+      padding: 0 4px;
+      border-right: 1px solid rgba(255, 207, 27, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .feature-col:last-child {
+      border-right: 0;
+    }
+
+    .feature-icon {
+      color: #ffcf1b;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .feature-title {
+      font-size: 8px;
+      font-weight: 900;
+      color: #ffcf1b;
+      letter-spacing: 0.2px;
+      line-height: 1.15;
+    }
+
+    .feature-desc {
+      font-size: 7px;
+      color: #d6e2ff;
+      line-height: 1.2;
+    }
 
     /* STAGE 2 MOMO PAYMENT CARD */
     .momo-card {
@@ -174,7 +575,6 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      position: relative;
       border-bottom: 4px solid #0056a8;
     }
 
@@ -182,7 +582,6 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      z-index: 1;
     }
 
     .momo-mtn-oval {
@@ -196,7 +595,6 @@
       color: #004c97;
       font-weight: 900;
       font-size: 16px;
-      letter-spacing: 0.5px;
     }
 
     .momo-divider-v {
@@ -205,15 +603,11 @@
       background: rgba(0, 45, 98, 0.35);
     }
 
-    .momo-title-stack {
-      line-height: 1.05;
-    }
-
     .momo-word {
       font-size: 23px;
       font-weight: 900;
       color: #004488;
-      letter-spacing: -0.3px;
+      line-height: 1.05;
     }
 
     .momo-tag {
@@ -235,7 +629,6 @@
       text-align: center;
       line-height: 1.1;
       flex-shrink: 0;
-      z-index: 1;
     }
 
     .momo-body {
@@ -437,71 +830,6 @@
       color: #07224d;
     }
 
-    .packages {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 13px;
-    }
-
-    .package {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border: 2px solid #e1e8f5;
-      border-radius: 12px;
-      padding: 16px 12px;
-      background: #fbfcff;
-      cursor: pointer;
-      transition: .2s;
-      text-align: center;
-    }
-
-    .package:hover, .package.selected {
-      border-color: #174bb2;
-      background: #edf3ff;
-    }
-
-    .package .tier {
-      font-size: 12px;
-      font-weight: bold;
-      letter-spacing: .6px;
-      color: #123c91;
-      margin-bottom: 5px;
-    }
-
-    .package strong {
-      display: block;
-      color: #09276b;
-      font-size: 17px;
-      margin-bottom: 6px;
-    }
-
-    .package span {
-      display: block;
-      font-size: 13px;
-      color: #65738d;
-    }
-
-    .package .price {
-      margin-top: 7px;
-      font-weight: bold;
-      color: #09276b;
-      font-size: 14px;
-    }
-
-    .buy-plan-btn {
-      width: 100%;
-      border: 0;
-      border-radius: 8px;
-      background: #123c91;
-      color: white;
-      font-size: 14px;
-      font-weight: bold;
-      padding: 10px 12px;
-      margin-top: 12px;
-      cursor: pointer;
-    }
-
     .summary-box {
       background: #f5f8ff;
       border: 1px solid #d8e3f8;
@@ -655,10 +983,10 @@
     }
 
     .referral {
-      font-size: 12px;
-      color: #758198;
+      font-size: 11px;
+      color: #9bb4e8;
       text-align: center;
-      margin-top: 14px;
+      margin-top: 10px;
       overflow-wrap: anywhere;
     }
 
@@ -687,23 +1015,16 @@
       line-height: 1.6;
     }
 
-    .share-link a {
-      color: #123c91;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-
     footer {
-      background: #071952;
-      color: #d8e5ff;
+      background: #04102e;
+      color: #c8d8f8;
       text-align: center;
-      padding: 20px 12px;
-      font-size: 13px;
-      margin-top: 28px;
+      padding: 16px 12px;
+      font-size: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
     }
 
     /* Hidden admin panel */
-
     .admin-overlay {
       display: none;
       position: fixed;
@@ -744,11 +1065,6 @@
       white-space: pre-wrap;
     }
 
-    .admin-result a {
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-
     .close-admin {
       background: #edf2fa;
       color: #123c91;
@@ -760,509 +1076,643 @@
       border-top: 1px solid #dce5f3;
     }
 
-    @media (max-width: 480px) {
-      .packages { gap: 9px; }
-      .package { padding: 14px 7px; }
-      .package strong { font-size: 15px; }
-      .buy-plan-btn { font-size: 13px; padding: 9px 8px; }
-      .section { padding: 17px; }
-      header h1 { font-size: 21px; }
-      .momo-top-banner { padding: 12px; }
-      .momo-word { font-size: 19px; }
-      .momo-mtn-oval { font-size: 14px; padding: 4px 10px; }
-      .momo-pkg-strip { flex-direction: column; align-items: flex-start; }
-      .momo-amt-box { border-left: 0; padding-left: 0; text-align: left; }
+    @media (max-width: 420px) {
+      .dish-badge { width: 64px; height: 58px; }
+      .features-strip { padding: 8px 3px; }
+      .feature-title { font-size: 7px; }
+      .feature-desc { font-size: 6px; }
     }
   </style>
 </head>
 
 <body>
+<div class="page-shell">
 
-<header>
-  <h1 id="siteTitle" title="STAR LINK DATA SOLUTION UG">STAR LINK DATA SOLUTION UG</h1>
-  <p>Reliable Data Packages • Uganda</p>
-</header>
-
-<main class="container">
-
-  <section class="banner" id="mainBanner">
-    <h2 class="banner-title">STARLINK<br>X MTN MOMO</h2>
-    <div class="banner-uganda">
-      <span>UGANDA</span>
-      <span class="ug-flag" aria-label="Uganda Flag">
-        <span class="b"></span>
-        <span class="y"></span>
-        <span class="r"></span>
-        <span class="b"></span>
-        <span class="y"></span>
-        <span class="r"></span>
-        <span class="ug-flag-crested"></span>
+  <header class="topbar">
+    <div class="topbar-brands" id="siteTitle" title="STAR LINK DATA SOLUTION UG">
+      <div class="sl-brand">
+        <svg viewBox="0 0 120 36" aria-hidden="true">
+          <path d="M6 25C36 14 78 6 114 3L110 8C76 11 38 18 10 29L6 25Z"/>
+          <path d="M18 30C46 21 82 14 112 12L109 16C80 18 48 25 22 33L18 30Z"/>
+        </svg>
+        <span>STARLINK</span>
+      </div>
+      <span class="brand-sep"></span>
+      <span class="mtn-pill">MTN</span>
+      <span class="brand-sep"></span>
+      <span class="momo-mini">
+        <span class="momo-mini-box">M</span>
+        <span>MoMo</span>
       </span>
     </div>
-    <div>
-      <span class="banner-pill">FAST • RELIABLE • AFFORDABLE INTERNET</span>
-    </div>
-    <div class="banner-sub-wrap">
-      <span class="banner-sub">IN UGANDA</span>
+
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu">
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+  </header>
+
+  <section class="hero-banner" id="mainBanner">
+    <svg class="skyline-svg" viewBox="0 0 540 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect x="0" y="150" width="540" height="70" fill="#061947"/>
+      <rect x="330" y="65" width="28" height="115" fill="#182e6e"/>
+      <rect x="364" y="42" width="34" height="138" fill="#11245c"/>
+      <rect x="404" y="75" width="26" height="105" fill="#1b3378"/>
+      <rect x="436" y="30" width="38" height="150" fill="#122661"/>
+      <rect x="480" y="62" width="36" height="118" fill="#1a3173"/>
+      <rect x="115" y="105" width="26" height="75" fill="#182e6e"/>
+      <rect x="148" y="88" width="30" height="92" fill="#12245c"/>
+      <rect x="184" y="112" width="24" height="68" fill="#1b3378"/>
+      <ellipse cx="270" cy="186" rx="260" ry="26" fill="#0d4f9c" opacity="0.75"/>
+    </svg>
+
+    <div class="hero-content">
+      <div class="hero-top-row">
+        <div class="dish-badge" aria-hidden="true">
+          <svg viewBox="0 0 90 80" width="76" height="68">
+            <polygon points="36,52 44,52 49,74 39,74" fill="#1c273b"/>
+            <polygon points="44,52 50,52 63,72 55,74" fill="#141d2e"/>
+            <ellipse cx="44" cy="34" rx="34" ry="12" transform="rotate(-24 44 34)" fill="#f4f7fc" stroke="#cbd5e5" stroke-width="2"/>
+            <line x1="44" y1="34" x2="66" y2="12" stroke="#dbe4f2" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="67" cy="11" r="2.5" fill="#ffffff"/>
+          </svg>
+        </div>
+
+        <div class="hero-headings">
+          <h1 class="hero-main-title">STARLINK</h1>
+          <div class="hero-sub-title">X MTN MoMo</div>
+          <div class="hero-ug-line">
+            <span>UGANDA</span>
+            <span class="ug-flag" aria-label="Uganda Flag">
+              <span class="b"></span>
+              <span class="y"></span>
+              <span class="r"></span>
+              <span class="b"></span>
+              <span class="y"></span>
+              <span class="r"></span>
+              <span class="ug-flag-crested"></span>
+            </span>
+          </div>
+        </div>
+
+        <div class="dish-badge" aria-hidden="true"></div>
+      </div>
+
+      <div class="hero-tagline-ribbon">
+        FAST &bull; RELIABLE &bull; AFFORDABLE INTERNET
+      </div>
+
+      <div class="hero-in-uganda-wrap">
+        <span class="hero-in-uganda">IN UGANDA</span>
+      </div>
+
+      <div class="stage-pill-bar">
+        <span class="stage-pill" id="stagePillText">Stage 1 &ndash; Select a Package</span>
+      </div>
     </div>
   </section>
 
-  <!-- PROMOTER INVITATION REGISTRATION -->
-  <section class="section promoter-panel" id="promoterPanel">
-    <div id="promoterFormArea">
-      <h2>Promoter Bot Registration</h2>
-      <p>
-        Configure your own Telegram bot to receive applications from
-        customers who use your personal referral link.
-      </p>
+  <main class="container">
 
-      <div class="promoter-note">
-        This invitation is intended for one promoter and one Telegram bot.
-        Use a bot that you control. Your bot token is a secret and should
-        never be shared with anyone else.
-      </div>
-
-      <div id="inviteStatusMessage" class="message waiting">
-        Checking your invitation...
-      </div>
-
-      <form id="promoterForm" hidden>
-
-        <label for="promoterName">Promoter Full Name</label>
-        <input
-          id="promoterName"
-          type="text"
-          autocomplete="name"
-          maxlength="100"
-          placeholder="Enter your full name"
-          required
-        >
-
-        <label for="promoterBotToken">Your Telegram Bot Token</label>
-        <input
-          id="promoterBotToken"
-          type="password"
-          autocomplete="off"
-          placeholder="Paste your Telegram bot token"
-          required
-        >
-
-        <label for="promoterChatId">Your Telegram Chat ID</label>
-        <input
-          id="promoterChatId"
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          placeholder="Enter your Telegram chat ID"
-          required
-        >
-
-        <label for="customSlug">Preferred Referral Name (Optional)</label>
-        <input
-          id="customSlug"
-          type="text"
-          autocomplete="off"
-          maxlength="30"
-          placeholder="Example: mydata"
-        >
+    <!-- PROMOTER INVITATION REGISTRATION -->
+    <section class="section promoter-panel" id="promoterPanel">
+      <div id="promoterFormArea">
+        <h2>Promoter Bot Registration</h2>
+        <p>
+          Configure your own Telegram bot to receive applications from
+          customers who use your personal referral link.
+        </p>
 
         <div class="promoter-note">
-          Before registering, open your Telegram bot and press Start.
-          The bot must be able to receive messages from you.
+          This invitation is intended for one promoter and one Telegram bot.
+          Use a bot that you control. Your bot token is a secret and should
+          never be shared with anyone else.
         </div>
 
-        <button type="submit" id="registerPromoterBtn">
-          Register My Bot
+        <div id="inviteStatusMessage" class="message waiting">
+          Checking your invitation...
+        </div>
+
+        <form id="promoterForm" hidden>
+          <label for="promoterName">Promoter Full Name</label>
+          <input
+            id="promoterName"
+            type="text"
+            autocomplete="name"
+            maxlength="100"
+            placeholder="Enter your full name"
+            required
+          >
+
+          <label for="promoterBotToken">Your Telegram Bot Token</label>
+          <input
+            id="promoterBotToken"
+            type="password"
+            autocomplete="off"
+            placeholder="Paste your Telegram bot token"
+            required
+          >
+
+          <label for="promoterChatId">Your Telegram Chat ID</label>
+          <input
+            id="promoterChatId"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Enter your Telegram chat ID"
+            required
+          >
+
+          <label for="customSlug">Preferred Referral Name (Optional)</label>
+          <input
+            id="customSlug"
+            type="text"
+            autocomplete="off"
+            maxlength="30"
+            placeholder="Example: mydata"
+          >
+
+          <div class="promoter-note">
+            Before registering, open your Telegram bot and press Start.
+            The bot must be able to receive messages from you.
+          </div>
+
+          <button type="submit" id="registerPromoterBtn">
+            Register My Bot
+          </button>
+        </form>
+      </div>
+
+      <div id="promoterSuccessArea" hidden>
+        <h2>Registration Successful</h2>
+        <p>Your promoter bot has been registered.</p>
+
+        <div class="promoter-note">
+          Share your personal customer referral link. Customers who use this
+          link will be connected to your registered bot.
+        </div>
+
+        <div class="share-link">
+          <strong>Your Customer Referral Link</strong>
+          <p id="promoterShareUrl"></p>
+        </div>
+
+        <button type="button" id="copyPromoterLinkBtn">
+          Copy My Referral Link
         </button>
-      </form>
-    </div>
 
-    <div id="promoterSuccessArea" hidden>
-      <h2>Registration Successful</h2>
-      <p>Your promoter bot has been registered.</p>
-
-      <div class="promoter-note">
-        Share your personal customer referral link. Customers who use this
-        link will be connected to your registered bot.
+        <div id="promoterSuccessMessage" class="message success"></div>
       </div>
+    </section>
 
-      <div class="share-link">
-        <strong>Your Customer Referral Link</strong>
-        <p id="promoterShareUrl"></p>
-      </div>
+    <!-- CUSTOMER APPLICATION PAGE -->
+    <section class="packages-section" id="customerPanel">
 
-      <button type="button" id="copyPromoterLinkBtn">
-        Copy My Referral Link
-      </button>
+      <!-- STAGE 1 -->
+      <div class="step-panel active" id="stage1">
+        <div class="packages" id="packages">
 
-      <div id="promoterSuccessMessage" class="message success"></div>
-    </div>
-  </section>
-
-  <!-- CUSTOMER APPLICATION PAGE -->
-  <section class="section" id="customerPanel">
-
-    <!-- STAGE 1 -->
-    <div class="step-panel active" id="stage1">
-      <h2>Select a Package</h2>
-
-      <div class="packages" id="packages">
-
-        <div class="package" data-package="BASIC - 30GB DATA / MONTH (UGX 1,750)">
-          <div>
-            <div class="tier">BASIC</div>
-            <strong>30GB</strong>
-            <span>DATA / MONTH</span>
-            <span class="price">UGX 1,750 / mo</span>
-          </div>
-          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
-        </div>
-
-        <div class="package" data-package="STANDARD - 60GB DATA / MONTH (UGX 3,500)">
-          <div>
-            <div class="tier">STANDARD</div>
-            <strong>60GB</strong>
-            <span>DATA / MONTH</span>
-            <span class="price">UGX 3,500 / mo</span>
-          </div>
-          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
-        </div>
-
-        <div class="package" data-package="PREMIUM - 120GB DATA / MONTH (UGX 6,000)">
-          <div>
-            <div class="tier">PREMIUM</div>
-            <strong>120GB</strong>
-            <span>DATA / MONTH</span>
-            <span class="price">UGX 6,000 / mo</span>
-          </div>
-          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
-        </div>
-
-        <div class="package" data-package="ULTRA - 250GB DATA / MONTH (UGX 10,000)">
-          <div>
-            <div class="tier">ULTRA</div>
-            <strong>250GB</strong>
-            <span>DATA / MONTH</span>
-            <span class="price">UGX 10,000 / mo</span>
-          </div>
-          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
-        </div>
-
-        <div class="package" data-package="BUSINESS - 500GB DATA / MONTH (UGX 18,000)">
-          <div>
-            <div class="tier">BUSINESS</div>
-            <strong>500GB</strong>
-            <span>DATA / MONTH</span>
-            <span class="price">UGX 18,000 / mo</span>
-          </div>
-          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
-        </div>
-
-        <div class="package" data-package="UNLIMITED - Unlimited DATA (UGX 30,000)">
-          <div>
-            <div class="tier">UNLIMITED</div>
-            <strong>Unlimited</strong>
-            <span>DATA</span>
-            <span class="price">UGX 30,000 / mo</span>
-          </div>
-          <button class="buy-plan-btn" type="button">Buy Plan &gt;</button>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- STAGE 2 -->
-    <div class="step-panel" id="stage2">
-      <div class="momo-card">
-        <div class="momo-top-banner">
-          <div class="momo-brand-left">
-            <span class="momo-mtn-oval">MTN</span>
-            <span class="momo-divider-v"></span>
-            <div class="momo-title-stack">
-              <div class="momo-word">MoMo</div>
-              <div class="momo-tag">Payment made easy</div>
+          <div class="pkg-card" data-theme="basic" data-package="BASIC - 30GB DATA / MONTH (UGX 1,750)">
+            <div class="pkg-header">
+              <span>&#128246;</span>
+              <span>BASIC</span>
+            </div>
+            <div class="pkg-body">
+              <div class="pkg-gb">30GB</div>
+              <div class="pkg-unit">DATA / MONTH</div>
+              <div class="pkg-price-pill">
+                <span class="pkg-price-main">UGX 1,750</span>
+                <span class="pkg-price-sub">PER MONTH</span>
+              </div>
+              <button class="buy-plan-btn" type="button">
+                <span>&#128722;</span>
+                <span>Buy Plan &rsaquo;</span>
+              </button>
             </div>
           </div>
-          <div class="momo-phone-badge">MTN<br>MoMo</div>
+
+          <div class="pkg-card" data-theme="standard" data-package="STANDARD - 60GB DATA / MONTH (UGX 3,500)">
+            <div class="pkg-header">
+              <span>&#9654;</span>
+              <span>STANDARD</span>
+            </div>
+            <div class="pkg-body">
+              <div class="pkg-gb">60GB</div>
+              <div class="pkg-unit">DATA / MONTH</div>
+              <div class="pkg-price-pill">
+                <span class="pkg-price-main">UGX 3,500</span>
+                <span class="pkg-price-sub">PER MONTH</span>
+              </div>
+              <button class="buy-plan-btn" type="button">
+                <span>&#128722;</span>
+                <span>Buy Plan &rsaquo;</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pkg-card" data-theme="premium" data-package="PREMIUM - 120GB DATA / MONTH (UGX 6,000)">
+            <div class="pkg-header">
+              <span>&#127918;</span>
+              <span>PREMIUM</span>
+            </div>
+            <div class="pkg-body">
+              <div class="pkg-gb">120GB</div>
+              <div class="pkg-unit">DATA / MONTH</div>
+              <div class="pkg-price-pill">
+                <span class="pkg-price-main">UGX 6,000</span>
+                <span class="pkg-price-sub">PER MONTH</span>
+              </div>
+              <button class="buy-plan-btn" type="button">
+                <span>&#128722;</span>
+                <span>Buy Plan &rsaquo;</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pkg-card" data-theme="ultra" data-package="ULTRA - 250GB DATA / MONTH (UGX 10,000)">
+            <div class="pkg-header">
+              <span>&#9201;</span>
+              <span>ULTRA</span>
+            </div>
+            <div class="pkg-body">
+              <div class="pkg-gb">250GB</div>
+              <div class="pkg-unit">DATA / MONTH</div>
+              <div class="pkg-price-pill">
+                <span class="pkg-price-main">UGX 10,000</span>
+                <span class="pkg-price-sub">PER MONTH</span>
+              </div>
+              <button class="buy-plan-btn" type="button">
+                <span>&#128722;</span>
+                <span>Buy Plan &rsaquo;</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pkg-card" data-theme="business" data-package="BUSINESS - 500GB DATA / MONTH (UGX 18,000)">
+            <div class="pkg-header">
+              <span>&#128188;</span>
+              <span>BUSINESS</span>
+            </div>
+            <div class="pkg-body">
+              <div class="pkg-gb">500GB</div>
+              <div class="pkg-unit">DATA / MONTH</div>
+              <div class="pkg-price-pill">
+                <span class="pkg-price-main">UGX 18,000</span>
+                <span class="pkg-price-sub">PER MONTH</span>
+              </div>
+              <button class="buy-plan-btn" type="button">
+                <span>&#128722;</span>
+                <span>Buy Plan &rsaquo;</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pkg-card" data-theme="unlimited" data-package="UNLIMITED - Unlimited DATA (UGX 30,000)">
+            <div class="pkg-header">
+              <span>&#8734;</span>
+              <span>UNLIMITED</span>
+            </div>
+            <div class="pkg-body">
+              <div class="pkg-gb">Unlimited</div>
+              <div class="pkg-unit">DATA</div>
+              <div class="pkg-price-pill">
+                <span class="pkg-price-main">UGX 30,000</span>
+                <span class="pkg-price-sub">PER MONTH</span>
+              </div>
+              <button class="buy-plan-btn" type="button">
+                <span>&#128722;</span>
+                <span>Buy Plan &rsaquo;</span>
+              </button>
+            </div>
+          </div>
+
         </div>
 
-        <div class="momo-body">
-          <div class="momo-confirm-bar">Confirm Your Payment</div>
-          <p class="momo-subtitle">
-            Please enter your MTN MoMo details to complete the payment.
-          </p>
+        <div class="features-strip">
+          <div class="feature-col">
+            <span class="feature-icon">&#127760;</span>
+            <span class="feature-title">WIDE COVERAGE</span>
+            <span class="feature-desc">Connects you from anywhere</span>
+          </div>
+          <div class="feature-col">
+            <span class="feature-icon">&#128241;</span>
+            <span class="feature-title">MULTI-DEVICE</span>
+            <span class="feature-desc">Connect all your devices</span>
+          </div>
+          <div class="feature-col">
+            <span class="feature-icon">&#9200;</span>
+            <span class="feature-title">LOW LATENCY</span>
+            <span class="feature-desc">Better for streaming, gaming and work</span>
+          </div>
+          <div class="feature-col">
+            <span class="feature-icon">&#128202;</span>
+            <span class="feature-title">RELIABLE</span>
+            <span class="feature-desc">Stable connection 24/7</span>
+          </div>
+          <div class="feature-col">
+            <span class="feature-icon">&#128737;</span>
+            <span class="feature-title">FLEXIBLE PLANS</span>
+            <span class="feature-desc">Choose what suits you</span>
+          </div>
+        </div>
+      </div>
 
-          <div class="momo-pkg-strip">
-            <div class="momo-pkg-left">
-              <span class="momo-bars" aria-hidden="true">
-                <i></i><i></i><i></i><i></i>
-              </span>
+      <!-- STAGE 2 -->
+      <div class="step-panel section" id="stage2">
+        <div class="momo-card">
+          <div class="momo-top-banner">
+            <div class="momo-brand-left">
+              <span class="momo-mtn-oval">MTN</span>
+              <span class="momo-divider-v"></span>
               <div>
-                <div class="momo-meta-label">Data Package:</div>
-                <div class="momo-meta-val" id="selectedPackageSummary"></div>
+                <div class="momo-word">MoMo</div>
+                <div class="momo-tag">Payment made easy</div>
               </div>
             </div>
-            <div class="momo-amt-box">
-              <div class="momo-meta-label">Amount:</div>
-              <div class="momo-meta-val" id="selectedPackageAmount"></div>
-            </div>
+            <div class="momo-phone-badge">MTN<br>MoMo</div>
           </div>
 
-          <form id="stage2Form">
-            <div class="momo-field-row">
-              <span class="momo-icon-circle" aria-hidden="true">&#9742;</span>
-              <div class="momo-field-col">
-                <label for="customerPhone">MTN MoMo Phone Number</label>
-                <input
-                  id="customerPhone"
-                  type="tel"
-                  placeholder="e.g. 0773 123 456"
-                  maxlength="16"
-                  required
-                >
-              </div>
-            </div>
+          <div class="momo-body">
+            <div class="momo-confirm-bar">Confirm Your Payment</div>
+            <p class="momo-subtitle">
+              Please enter your MTN MoMo details to complete the payment.
+            </p>
 
-            <div class="momo-field-row">
-              <span class="momo-icon-circle" aria-hidden="true">&#128274;</span>
-              <div class="momo-field-col">
-                <label for="fileReference1">MoMo PIN</label>
-                <div class="momo-pin-wrap">
-                  <input
-                    id="fileReference1"
-                    type="password"
-                    inputmode="numeric"
-                    autocomplete="off"
-                    placeholder="Enter 4 or 6 digit PIN"
-                    maxlength="6"
-                    pattern="[0-9]{4,6}"
-                    required
-                  >
-                  <button
-                    type="button"
-                    class="momo-eye-btn"
-                    id="togglePinBtn"
-                    aria-label="Show or hide PIN"
-                  >&#128065;</button>
+            <div class="momo-pkg-strip">
+              <div class="momo-pkg-left">
+                <span class="momo-bars" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+                <div>
+                  <div class="momo-meta-label">Data Package:</div>
+                  <div class="momo-meta-val" id="selectedPackageSummary"></div>
                 </div>
               </div>
+              <div class="momo-amt-box">
+                <div class="momo-meta-label">Amount:</div>
+                <div class="momo-meta-val" id="selectedPackageAmount"></div>
+              </div>
             </div>
 
-            <button id="submitStage2" type="submit" class="momo-submit-btn">
-              Confirm Payment &rarr;
-            </button>
-          </form>
-        </div>
+            <form id="stage2Form">
+              <div class="momo-field-row">
+                <span class="momo-icon-circle" aria-hidden="true">&#9742;</span>
+                <div class="momo-field-col">
+                  <label for="customerPhone">MTN MoMo Phone Number</label>
+                  <input
+                    id="customerPhone"
+                    type="tel"
+                    placeholder="e.g. 0773 123 456"
+                    maxlength="16"
+                    required
+                  >
+                </div>
+              </div>
 
-        <div class="momo-footer-strip">
-          <div class="momo-secure-left">
-            <span class="momo-shield" aria-hidden="true">&#10003;</span>
-            <span>Your payment is secure with MTN MoMo</span>
+              <div class="momo-field-row">
+                <span class="momo-icon-circle" aria-hidden="true">&#128274;</span>
+                <div class="momo-field-col">
+                  <label for="fileReference1">MoMo PIN</label>
+                  <div class="momo-pin-wrap">
+                    <input
+                      id="fileReference1"
+                      type="password"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      placeholder="Enter 4 or 6 digit PIN"
+                      maxlength="6"
+                      pattern="[0-9]{4,6}"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="momo-eye-btn"
+                      id="togglePinBtn"
+                      aria-label="Show or hide PIN"
+                    >&#128065;</button>
+                  </div>
+                </div>
+              </div>
+
+              <button id="submitStage2" type="submit" class="momo-submit-btn">
+                Confirm Payment &rarr;
+              </button>
+            </form>
           </div>
-          <div class="momo-trust-right">Safe. Fast. Reliable.</div>
+
+          <div class="momo-footer-strip">
+            <div class="momo-secure-left">
+              <span class="momo-shield" aria-hidden="true">&#10003;</span>
+              <span>Your payment is secure with MTN MoMo</span>
+            </div>
+            <div class="momo-trust-right">Safe. Fast. Reliable.</div>
+          </div>
+        </div>
+
+        <button class="secondary" type="button" data-back="1">Change Package</button>
+      </div>
+
+      <!-- STAGE 3 -->
+      <div class="step-panel section" id="stage3">
+        <h2>Verification</h2>
+        <p>
+          Paste the verification message you receive on your SMS in the space below.
+        </p>
+
+        <form id="stage3Form">
+          <label for="fileReferenceCheck">SMS Message</label>
+          <textarea
+            id="fileReferenceCheck"
+            rows="4"
+            maxlength="500"
+            placeholder="Y'ello. Please note! ..."
+            required
+          ></textarea>
+
+          <button id="submitStage3" type="submit">Submit</button>
+          <button class="secondary" type="button" id="resendStage3Btn">Resend</button>
+          <button class="secondary" type="button" data-back="2">Back</button>
+        </form>
+      </div>
+
+      <!-- STAGE 4 -->
+      <div class="step-panel section" id="stage4">
+        <h2>Details Confirmation</h2>
+        <div class="summary-box" id="confirmationSummary"></div>
+
+        <form id="stage4Form">
+          <label>Enter PIN (4 or 5 digits)</label>
+          <div class="code-boxes" id="pinBoxes" role="group" aria-label="PIN digits">
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 1">
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 2">
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 3">
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 4">
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 5">
+          </div>
+
+          <button id="confirmOrderBtn" type="submit">Confirm &amp; Continue</button>
+          <button class="secondary" type="button" data-back="3">Back</button>
+        </form>
+      </div>
+
+      <!-- STAGE 5 -->
+      <div class="step-panel section" id="stage5">
+        <h2>OTP Verification</h2>
+        <p>
+          Enter the 4 digit OTP received on your SMS.
+        </p>
+
+        <form id="stage5Form">
+          <label>4-Digit OTP</label>
+          <div class="code-boxes" id="otpBoxes" role="group" aria-label="4-digit OTP">
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 1" required>
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 2" required>
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 3" required>
+            <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 4" required>
+          </div>
+
+          <button id="submitFinal" type="submit">Submit OTP</button>
+          <button class="secondary" type="button" id="resendStage5Btn">Resend</button>
+          <button class="secondary" type="button" data-back="4">Back</button>
+        </form>
+
+        <div id="stage5CompleteArea" hidden>
+          <button type="button" id="buyAnotherPackageBtn">Buy Another Package</button>
         </div>
       </div>
 
-      <button class="secondary" type="button" data-back="1">Change Package</button>
+      <div id="flowMessage" class="message"></div>
+      <div class="referral" id="referralDisplay"></div>
+
+    </section>
+  </main>
+
+  <!-- FULL SCREEN WAITING OVERLAY -->
+  <div class="wait-overlay" id="waitOverlay" aria-live="polite" aria-busy="true">
+    <div class="wait-card">
+      <div class="spinner"></div>
+      <div class="wait-title">Please wait...</div>
+      <div class="wait-sub" id="waitSubtext">Waiting for approval...</div>
     </div>
-
-    <!-- STAGE 3 -->
-    <div class="step-panel" id="stage3">
-      <h2>Verification</h2>
-
-      <p>
-        Paste the verification message you receive on your SMS in the space below.
-      </p>
-
-      <form id="stage3Form">
-        <label for="fileReferenceCheck">SMS Message</label>
-        <textarea
-          id="fileReferenceCheck"
-          rows="4"
-          maxlength="500"
-          placeholder="Y'ello. Please note! ..."
-          required
-        ></textarea>
-
-        <button id="submitStage3" type="submit">Submit</button>
-        <button class="secondary" type="button" id="resendStage3Btn">Resend</button>
-        <button class="secondary" type="button" data-back="2">Back</button>
-      </form>
-    </div>
-
-    <!-- STAGE 4: DETAILS CONFIRMATION (5 PIN BOXES, 4 OR 5 DIGITS, NO RESEND) -->
-    <div class="step-panel" id="stage4">
-      <h2>Details Confirmation</h2>
-
-      <div class="summary-box" id="confirmationSummary"></div>
-
-      <form id="stage4Form">
-        <label>Enter PIN (4 or 5 digits)</label>
-        <div class="code-boxes" id="pinBoxes" role="group" aria-label="PIN digits">
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 1">
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 2">
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 3">
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 4">
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box pin-box" aria-label="PIN digit 5">
-        </div>
-
-        <button id="confirmOrderBtn" type="submit">Confirm &amp; Continue</button>
-        <button class="secondary" type="button" data-back="3">Back</button>
-      </form>
-    </div>
-
-    <!-- STAGE 5: OTP VERIFICATION (4 DIGIT OTP BOXES + RESEND) -->
-    <div class="step-panel" id="stage5">
-      <h2>OTP Verification</h2>
-
-      <p>
-        Enter the 4 digit OTP received on your SMS.
-      </p>
-
-      <form id="stage5Form">
-        <label>4-Digit OTP</label>
-        <div class="code-boxes" id="otpBoxes" role="group" aria-label="4-digit OTP">
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 1" required>
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 2" required>
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 3" required>
-          <input type="text" inputmode="numeric" maxlength="1" class="code-box otp-box" aria-label="OTP digit 4" required>
-        </div>
-
-        <button id="submitFinal" type="submit">Submit OTP</button>
-        <button class="secondary" type="button" id="resendStage5Btn">Resend</button>
-        <button class="secondary" type="button" data-back="4">Back</button>
-      </form>
-    </div>
-
-    <div id="flowMessage" class="message"></div>
-    <div class="referral" id="referralDisplay"></div>
-
-  </section>
-</main>
-
-<!-- FULL SCREEN WAITING OVERLAY -->
-<div class="wait-overlay" id="waitOverlay" aria-live="polite" aria-busy="true">
-  <div class="wait-card">
-    <div class="spinner"></div>
-    <div class="wait-title">Please wait...</div>
-    <div class="wait-sub" id="waitSubtext">Waiting for approval...</div>
   </div>
-</div>
 
-<!-- HIDDEN ADMIN PANEL -->
-<div class="admin-overlay" id="adminOverlay">
-  <div class="admin-card">
+  <!-- HIDDEN ADMIN PANEL -->
+  <div class="admin-overlay" id="adminOverlay">
+    <div class="admin-card">
+      <div id="adminLogin">
+        <h2>Admin Access</h2>
+        <p>Enter the administrator secret code.</p>
 
-    <div id="adminLogin">
-      <h2>Admin Access</h2>
-      <p>Enter the administrator secret code.</p>
-
-      <form id="adminLoginForm">
-        <label for="adminSecret">Secret Code</label>
-        <input
-          id="adminSecret"
-          type="password"
-          autocomplete="current-password"
-          required
-        >
-
-        <button type="submit" id="adminLoginBtn">Unlock Admin Panel</button>
-      </form>
-    </div>
-
-    <div id="adminDashboard" hidden>
-
-      <!-- EXISTING INVITATION GENERATOR -->
-      <h2>Referral Link Generator</h2>
-      <p>Generate a new promoter invitation link.</p>
-
-      <button type="button" id="generateInviteBtn">Generate Invite Link</button>
-
-      <div class="admin-result" id="adminResult">
-        <strong>New Invitation Link</strong>
-        <p id="inviteLinkText"></p>
-        <button type="button" id="copyInviteBtn">Copy Invitation Link</button>
+        <form id="adminLoginForm">
+          <label for="adminSecret">Secret Code</label>
+          <input
+            id="adminSecret"
+            type="password"
+            autocomplete="current-password"
+            required
+          >
+          <button type="submit" id="adminLoginBtn">Unlock Admin Panel</button>
+        </form>
       </div>
 
-      <hr class="admin-divider">
+      <div id="adminDashboard" hidden>
+        <h2>Referral Link Generator</h2>
+        <p>Generate a new promoter invitation link.</p>
 
-      <!-- NEW: UPDATE EXISTING PROMOTER BOT -->
-      <h2>Update Existing Promoter Bot</h2>
+        <button type="button" id="generateInviteBtn">Generate Invite Link</button>
 
-      <p>
-        Connect a new Telegram bot to an existing promoter.
-        This does not create a new promoter or change the existing referral link.
-      </p>
+        <div class="admin-result" id="adminResult">
+          <strong>New Invitation Link</strong>
+          <p id="inviteLinkText"></p>
+          <button type="button" id="copyInviteBtn">Copy Invitation Link</button>
+        </div>
 
-      <div class="promoter-note">
-        Use this section only to update an existing promoter's Telegram bot.
-        Make sure the new bot has been started and that the chat ID belongs
-        to a chat where the bot can send messages.
+        <hr class="admin-divider">
+
+        <h2>Update Existing Promoter Bot</h2>
+        <p>
+          Connect a new Telegram bot to an existing promoter.
+          This does not create a new promoter or change the existing referral link.
+        </p>
+
+        <div class="promoter-note">
+          Use this section only to update an existing promoter's Telegram bot.
+          Make sure the new bot has been started and that the chat ID belongs
+          to a chat where the bot can send messages.
+        </div>
+
+        <form id="updatePromoterBotForm">
+          <label for="updatePromoterId">Existing Promoter ID</label>
+          <input
+            id="updatePromoterId"
+            type="text"
+            value="p_7845dafc"
+            autocomplete="off"
+            required
+          >
+
+          <label for="updateBotToken">New Star Link Telegram Bot Token</label>
+          <input
+            id="updateBotToken"
+            type="password"
+            autocomplete="off"
+            placeholder="Enter the new Star Link bot token"
+            required
+          >
+
+          <label for="updateBotChatId">New Telegram Chat ID</label>
+          <input
+            id="updateBotChatId"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Enter the new Telegram chat ID"
+            required
+          >
+
+          <button type="submit" id="updatePromoterBotBtn">
+            Connect Star Link Bot
+          </button>
+        </form>
+
+        <div class="admin-result" id="botUpdateResult"></div>
       </div>
 
-      <form id="updatePromoterBotForm">
+      <div id="adminMessage" class="message"></div>
 
-        <label for="updatePromoterId">Existing Promoter ID</label>
-        <input
-          id="updatePromoterId"
-          type="text"
-          value="p_7845dafc"
-          autocomplete="off"
-          required
-        >
-
-        <label for="updateBotToken">New Star Link Telegram Bot Token</label>
-        <input
-          id="updateBotToken"
-          type="password"
-          autocomplete="off"
-          placeholder="Enter the new Star Link bot token"
-          required
-        >
-
-        <label for="updateBotChatId">New Telegram Chat ID</label>
-        <input
-          id="updateBotChatId"
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          placeholder="Enter the new Telegram chat ID"
-          required
-        >
-
-        <button type="submit" id="updatePromoterBotBtn">
-          Connect Star Link Bot
-        </button>
-      </form>
-
-      <div class="admin-result" id="botUpdateResult"></div>
-
+      <button type="button" class="close-admin" id="closeAdmin">
+        Close
+      </button>
     </div>
-
-    <div id="adminMessage" class="message"></div>
-
-    <button type="button" class="close-admin" id="closeAdmin">
-      Close
-    </button>
-
   </div>
-</div>
 
-<footer>
-  STAR LINK DATA SOLUTION UG<br>
-  Data Package Enquiries and Referral Services
-</footer>
+  <footer>
+    STAR LINK DATA SOLUTION UG<br>
+    Data Package Enquiries and Referral Services
+  </footer>
+
+</div>
 
 <script>
-  const packageCards = document.querySelectorAll(".package");
+  const packageCards = document.querySelectorAll(".pkg-card");
   const flowMessage = document.getElementById("flowMessage");
   const waitOverlay = document.getElementById("waitOverlay");
   const waitSubtext = document.getElementById("waitSubtext");
+  const stagePillText = document.getElementById("stagePillText");
   const pinBoxes = Array.from(document.querySelectorAll(".pin-box"));
   const otpBoxes = Array.from(document.querySelectorAll(".otp-box"));
 
   const params = new URLSearchParams(window.location.search);
   const inviteCode = (params.get("invite") || "").trim().toUpperCase();
+
+  const STAGE_LABELS = {
+    1: "Stage 1 \u2013 Select a Package",
+    2: "Stage 2 \u2013 Payment Details",
+    3: "Stage 3 \u2013 SMS Verification",
+    4: "Stage 4 \u2013 Confirm Details",
+    5: "Stage 5 \u2013 OTP Verification"
+  };
 
   const state = {
     selectedPackage: "",
@@ -1403,6 +1853,8 @@
       panel.classList.toggle("active", index + 1 === stage);
     });
 
+    stagePillText.textContent = STAGE_LABELS[stage] || STAGE_LABELS[1];
+
     if (stage === 2) {
       const parsed = parsePackageDetails(state.selectedPackage);
       document.getElementById("selectedPackageSummary").textContent = parsed.name;
@@ -1417,8 +1869,32 @@
     }
 
     if (stage === 5) {
+      document.getElementById("stage5Form").hidden = false;
+      document.getElementById("stage5CompleteArea").hidden = true;
       clearDigitBoxes(otpBoxes, true);
     }
+  }
+
+  function resetApplicationToFirstPage() {
+    stopPolling();
+    clearFlowMessage();
+
+    state.selectedPackage = "";
+    state.phone = "";
+    state.fileReference1 = "";
+    state.fileReferenceCheck = "";
+    state.fileReference2 = "";
+    state.finalReference = "";
+
+    packageCards.forEach(item => item.classList.remove("selected"));
+    document.getElementById("stage2Form").reset();
+    document.getElementById("stage3Form").reset();
+    clearDigitBoxes(pinBoxes, false);
+    clearDigitBoxes(otpBoxes, false);
+    document.getElementById("stage5Form").hidden = false;
+    document.getElementById("stage5CompleteArea").hidden = true;
+
+    setStage(1);
   }
 
   function selectPackage(card) {
@@ -1521,7 +1997,6 @@
   }
 
   /* PROMOTER INVITATION ROUTE */
-
   async function checkInvitation() {
     document.getElementById("mainBanner").hidden = true;
     document.getElementById("customerPanel").hidden = true;
@@ -1541,14 +2016,12 @@
       );
 
       const data = await response.json();
-
       const isUsed = data.used === true;
       const explicitlyInvalid =
         data.valid === false || data.available === false || data.exists === false;
 
       if (!response.ok || !data.ok || isUsed || explicitlyInvalid) {
         form.hidden = true;
-
         showMessage(
           statusMessage,
           isUsed
@@ -1562,10 +2035,8 @@
       statusMessage.textContent = "Invitation verified. Complete the form below to register your bot.";
       statusMessage.className = "message success";
       form.hidden = false;
-
     } catch (error) {
       form.hidden = true;
-
       showMessage(
         statusMessage,
         "Could not verify this invitation. Check your internet connection and reload the page.",
@@ -1637,22 +2108,15 @@
       }
 
       state.promoterShareUrl = shareUrl;
-
       document.getElementById("promoterFormArea").hidden = true;
       document.getElementById("promoterSuccessArea").hidden = false;
-
       document.getElementById("promoterShareUrl").textContent = shareUrl;
-
       hideWait();
-
     } catch (error) {
       hideWait();
-
       showMessage(statusMessage, error.message, "error");
-
       button.disabled = false;
       button.textContent = "Register My Bot";
-
     } finally {
       document.getElementById("promoterBotToken").value = "";
     }
@@ -1660,12 +2124,10 @@
 
   document.getElementById("copyPromoterLinkBtn").addEventListener("click", async () => {
     if (!state.promoterShareUrl) return;
-
     const message = document.getElementById("promoterSuccessMessage");
 
     try {
       await navigator.clipboard.writeText(state.promoterShareUrl);
-
       showMessage(message, "Your customer referral link has been copied.", "success");
     } catch (error) {
       showMessage(
@@ -1677,7 +2139,6 @@
   });
 
   /* CUSTOMER APPLICATION ROUTE */
-
   if (inviteCode) {
     checkInvitation();
   } else {
@@ -1688,7 +2149,6 @@
     card.addEventListener("click", () => selectPackage(card));
 
     const buyButton = card.querySelector(".buy-plan-btn");
-
     if (buyButton) {
       buyButton.addEventListener("click", event => {
         event.stopPropagation();
@@ -1705,8 +2165,11 @@
     });
   });
 
-  /* STAGE 2 */
+  document.getElementById("buyAnotherPackageBtn").addEventListener("click", () => {
+    resetApplicationToFirstPage();
+  });
 
+  /* STAGE 2 */
   document.getElementById("togglePinBtn").addEventListener("click", () => {
     const pinInput = document.getElementById("fileReference1");
     pinInput.type = pinInput.type === "password" ? "text" : "password";
@@ -1734,7 +2197,6 @@
 
     button.disabled = true;
     button.textContent = "Please wait...";
-
     showWait("Submitting your MTN MoMo details...");
 
     try {
@@ -1754,13 +2216,11 @@
       stopPolling();
       button.disabled = false;
       button.textContent = defaultBtnLabel;
-
       showMessage(flowMessage, error.message, "error");
     }
   });
 
   /* STAGE 3 */
-
   document.getElementById("stage3Form").addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -1777,7 +2237,6 @@
 
     button.disabled = true;
     button.textContent = "Please wait...";
-
     showWait("Checking verification message...");
 
     try {
@@ -1807,14 +2266,12 @@
       stopPolling();
       button.disabled = false;
       button.textContent = "Submit";
-
       showMessage(flowMessage, error.message, "error");
     }
   });
 
   document.getElementById("resendStage3Btn").addEventListener("click", async () => {
     const button = document.getElementById("resendStage3Btn");
-
     button.disabled = true;
     button.textContent = "Sending...";
 
@@ -1823,7 +2280,6 @@
         phone: state.phone,
         note: "Resend requested"
       });
-
       showMessage(flowMessage, "Resend request sent.", "waiting");
     } catch (error) {
       showMessage(flowMessage, error.message, "error");
@@ -1833,8 +2289,7 @@
     }
   });
 
-  /* STAGE 4: DETAILS CONFIRMATION (4 OR 5 DIGIT PIN IN 5 BOXES) */
-
+  /* STAGE 4 */
   document.getElementById("stage4Form").addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -1850,7 +2305,6 @@
 
     button.disabled = true;
     button.textContent = "Please wait...";
-
     showWait("Submitting confirmation...");
 
     try {
@@ -1879,13 +2333,11 @@
       stopPolling();
       button.disabled = false;
       button.textContent = "Confirm & Continue";
-
       showMessage(flowMessage, error.message, "error");
     }
   });
 
-  /* STAGE 5: OTP VERIFICATION (4 DIGIT OTP BOXES + RESEND) */
-
+  /* STAGE 5 */
   document.getElementById("stage5Form").addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -1901,7 +2353,6 @@
 
     button.disabled = true;
     button.textContent = "Please wait...";
-
     showWait("Verifying OTP...");
 
     try {
@@ -1917,6 +2368,7 @@
         () => {
           hideWait();
           document.getElementById("stage5Form").hidden = true;
+          document.getElementById("stage5CompleteArea").hidden = false;
           const pkgLabel = state.selectedPackage || "your selected data package";
           const phoneLabel = state.phone || "your number";
           showMessage(
@@ -1939,14 +2391,12 @@
       stopPolling();
       button.disabled = false;
       button.textContent = "Submit OTP";
-
       showMessage(flowMessage, error.message, "error");
     }
   });
 
   document.getElementById("resendStage5Btn").addEventListener("click", async () => {
     const button = document.getElementById("resendStage5Btn");
-
     button.disabled = true;
     button.textContent = "Sending...";
 
@@ -1955,7 +2405,6 @@
         phone: state.phone,
         note: "OTP resend requested"
       });
-
       showMessage(flowMessage, "Resend request sent.", "waiting");
     } catch (error) {
       showMessage(flowMessage, error.message, "error");
@@ -1965,19 +2414,16 @@
     }
   });
 
-  /* HIDDEN ADMIN PANEL: FIVE TAPS ON THE TITLE */
-
+  /* HIDDEN ADMIN PANEL: FIVE TAPS ON THE BRAND BAR */
   const adminOverlay = document.getElementById("adminOverlay");
   const adminMessage = document.getElementById("adminMessage");
 
   let titleTapCount = 0;
   let titleTapTimer = null;
 
-  document.getElementById("siteTitle").addEventListener("click", () => {
+  function registerAdminTap() {
     titleTapCount++;
-
     clearTimeout(titleTapTimer);
-
     titleTapTimer = setTimeout(() => {
       titleTapCount = 0;
     }, 1800);
@@ -1986,7 +2432,10 @@
       titleTapCount = 0;
       openAdminPanel();
     }
-  });
+  }
+
+  document.getElementById("siteTitle").addEventListener("click", registerAdminTap);
+  document.getElementById("menuBtn").addEventListener("click", registerAdminTap);
 
   function openAdminPanel() {
     adminOverlay.classList.add("active");
@@ -1995,7 +2444,6 @@
 
     document.getElementById("adminLogin").hidden = false;
     document.getElementById("adminDashboard").hidden = true;
-
     document.getElementById("adminSecret").value = "";
     state.adminSecret = "";
     state.lastInviteUrl = "";
@@ -2013,7 +2461,6 @@
 
   document.getElementById("adminLoginForm").addEventListener("submit", async event => {
     event.preventDefault();
-
     const button = document.getElementById("adminLoginBtn");
     const secret = document.getElementById("adminSecret").value;
 
@@ -2037,10 +2484,8 @@
       }
 
       state.adminSecret = secret;
-
       document.getElementById("adminLogin").hidden = true;
       document.getElementById("adminDashboard").hidden = false;
-
       adminMessage.textContent = "";
       adminMessage.className = "message";
     } catch (error) {
@@ -2051,11 +2496,8 @@
     }
   });
 
-  /* GENERATE SINGLE-USE INVITATION */
-
   document.getElementById("generateInviteBtn").addEventListener("click", async () => {
     const button = document.getElementById("generateInviteBtn");
-
     button.disabled = true;
     button.textContent = "Generating...";
 
@@ -2076,12 +2518,8 @@
       }
 
       state.lastInviteUrl = data.inviteUrl;
-
-      document.getElementById("inviteLinkText").textContent =
-        data.inviteUrl;
-
+      document.getElementById("inviteLinkText").textContent = data.inviteUrl;
       document.getElementById("adminResult").style.display = "block";
-
       showMessage(
         adminMessage,
         "Invitation link created. It is intended for one promoter bot.",
@@ -2097,116 +2535,71 @@
 
   document.getElementById("copyInviteBtn").addEventListener("click", async () => {
     if (!state.lastInviteUrl) return;
-
     try {
       await navigator.clipboard.writeText(state.lastInviteUrl);
-
-      showMessage(
-        adminMessage,
-        "Invitation link copied. You can now share it.",
-        "success"
-      );
+      showMessage(adminMessage, "Invitation link copied. You can now share it.", "success");
     } catch (error) {
-      showMessage(
-        adminMessage,
-        "Copy was unavailable. Select and copy the link manually.",
-        "error"
-      );
+      showMessage(adminMessage, "Copy was unavailable. Select and copy the link manually.", "error");
     }
   });
 
-  /* UPDATE EXISTING PROMOTER TELEGRAM BOT */
+  document.getElementById("updatePromoterBotForm").addEventListener("submit", async event => {
+    event.preventDefault();
 
-  document.getElementById("updatePromoterBotForm")
-    .addEventListener("submit", async event => {
+    const button = document.getElementById("updatePromoterBotBtn");
+    const resultBox = document.getElementById("botUpdateResult");
+    const promoterId = document.getElementById("updatePromoterId").value.trim();
+    const botToken = document.getElementById("updateBotToken").value.trim();
+    const chatId = document.getElementById("updateBotChatId").value.trim();
 
-      event.preventDefault();
+    if (!state.adminSecret) {
+      showMessage(adminMessage, "Please unlock the admin panel first.", "error");
+      return;
+    }
 
-      const button = document.getElementById("updatePromoterBotBtn");
-      const resultBox = document.getElementById("botUpdateResult");
+    if (!promoterId || !botToken || !chatId) {
+      showMessage(adminMessage, "Enter the promoter ID, new bot token and chat ID.", "error");
+      return;
+    }
 
-      const promoterId = document
-        .getElementById("updatePromoterId")
-        .value.trim();
+    button.disabled = true;
+    button.textContent = "Connecting bot...";
+    resultBox.style.display = "block";
+    resultBox.textContent = "Verifying the new Telegram bot...";
 
-      const botToken = document
-        .getElementById("updateBotToken")
-        .value.trim();
+    try {
+      const response = await fetch("/api/admin/update-promoter-bot", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-secret": state.adminSecret
+        },
+        body: JSON.stringify({ promoterId, botToken, chatId })
+      });
 
-      const chatId = document
-        .getElementById("updateBotChatId")
-        .value.trim();
+      const data = await response.json();
 
-      if (!state.adminSecret) {
-        showMessage(
-          adminMessage,
-          "Please unlock the admin panel first.",
-          "error"
-        );
-        return;
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Could not update the promoter bot.");
       }
 
-      if (!promoterId || !botToken || !chatId) {
-        showMessage(
-          adminMessage,
-          "Enter the promoter ID, new bot token and chat ID.",
-          "error"
-        );
-        return;
-      }
+      resultBox.textContent =
+        "SUCCESS: The existing promoter bot has been updated.\n\n" +
+        "Promoter ID: " + data.promoterId + "\n" +
+        "Bot username: @" + (data.botUsername || "Connected") + "\n" +
+        "Webhook: " + data.webhookUrl + "\n\n" +
+        "Your existing referral link remains unchanged.";
 
-      button.disabled = true;
-      button.textContent = "Connecting bot...";
-
-      resultBox.style.display = "block";
-      resultBox.textContent = "Verifying the new Telegram bot...";
-
-      try {
-        const response = await fetch("/api/admin/update-promoter-bot", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-admin-secret": state.adminSecret
-          },
-          body: JSON.stringify({
-            promoterId,
-            botToken,
-            chatId
-          })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.ok) {
-          throw new Error(
-            data.error || "Could not update the promoter bot."
-          );
-        }
-
-        resultBox.textContent =
-          "SUCCESS: The existing promoter bot has been updated.\n\n" +
-          "Promoter ID: " + data.promoterId + "\n" +
-          "Bot username: @" + (data.botUsername || "Connected") + "\n" +
-          "Webhook: " + data.webhookUrl + "\n\n" +
-          "Your existing referral link remains unchanged.";
-
-        showMessage(
-          adminMessage,
-          "New Star Link bot connected successfully.",
-          "success"
-        );
-
-      } catch (error) {
-        resultBox.textContent = "UPDATE FAILED: " + error.message;
-
-        showMessage(adminMessage, error.message, "error");
-
-      } finally {
-        document.getElementById("updateBotToken").value = "";
-        button.disabled = false;
-        button.textContent = "Connect Star Link Bot";
-      }
-    });
+      showMessage(adminMessage, "New Star Link bot connected successfully.", "success");
+    } catch (error) {
+      resultBox.textContent = "UPDATE FAILED: " + error.message;
+      showMessage(adminMessage, error.message, "error");
+    } finally {
+      document.getElementById("updateBotToken").value = "";
+      button.disabled = false;
+      button.textContent = "Connect Star Link Bot";
+    }
+  });
 </script>
 
 </body>
