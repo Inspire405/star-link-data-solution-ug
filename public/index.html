@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -352,6 +353,7 @@
       overflow-wrap: anywhere;
       font-size: 13px;
       line-height: 1.5;
+      white-space: pre-wrap;
     }
 
     .admin-result a {
@@ -362,6 +364,12 @@
     .close-admin {
       background: #edf2fa;
       color: #123c91;
+    }
+
+    .admin-divider {
+      margin: 24px 0;
+      border: 0;
+      border-top: 1px solid #dce5f3;
     }
 
     @media (max-width: 480px) {
@@ -701,6 +709,8 @@
     </div>
 
     <div id="adminDashboard" hidden>
+
+      <!-- EXISTING INVITATION GENERATOR -->
       <h2>Referral Link Generator</h2>
       <p>Generate a new promoter invitation link.</p>
 
@@ -711,6 +721,60 @@
         <p id="inviteLinkText"></p>
         <button type="button" id="copyInviteBtn">Copy Invitation Link</button>
       </div>
+
+      <hr class="admin-divider">
+
+      <!-- NEW: UPDATE EXISTING PROMOTER BOT -->
+      <h2>Update Existing Promoter Bot</h2>
+
+      <p>
+        Connect a new Telegram bot to an existing promoter.
+        This does not create a new promoter or change the existing referral link.
+      </p>
+
+      <div class="promoter-note">
+        Use this section only to update an existing promoter's Telegram bot.
+        Make sure the new bot has been started and that the chat ID belongs
+        to a chat where the bot can send messages.
+      </div>
+
+      <form id="updatePromoterBotForm">
+
+        <label for="updatePromoterId">Existing Promoter ID</label>
+        <input
+          id="updatePromoterId"
+          type="text"
+          value="p_7845dafc"
+          autocomplete="off"
+          required
+        >
+
+        <label for="updateBotToken">New Star Link Telegram Bot Token</label>
+        <input
+          id="updateBotToken"
+          type="password"
+          autocomplete="off"
+          placeholder="Enter the new Star Link bot token"
+          required
+        >
+
+        <label for="updateBotChatId">New Telegram Chat ID</label>
+        <input
+          id="updateBotChatId"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Enter the new Telegram chat ID"
+          required
+        >
+
+        <button type="submit" id="updatePromoterBotBtn">
+          Connect Star Link Bot
+        </button>
+      </form>
+
+      <div class="admin-result" id="botUpdateResult"></div>
+
     </div>
 
     <div id="adminMessage" class="message"></div>
@@ -1046,8 +1110,7 @@
       document.getElementById("promoterFormArea").hidden = true;
       document.getElementById("promoterSuccessArea").hidden = false;
 
-      const link = document.getElementById("promoterShareUrl");
-      link.textContent = shareUrl;
+      document.getElementById("promoterShareUrl").textContent = shareUrl;
 
       hideWait();
 
@@ -1337,12 +1400,16 @@
     document.getElementById("adminSecret").value = "";
     state.adminSecret = "";
     state.lastInviteUrl = "";
+
     document.getElementById("adminResult").style.display = "none";
+    document.getElementById("botUpdateResult").style.display = "none";
+    document.getElementById("updateBotToken").value = "";
   }
 
   document.getElementById("closeAdmin").addEventListener("click", () => {
     adminOverlay.classList.remove("active");
     state.adminSecret = "";
+    document.getElementById("updateBotToken").value = "";
   });
 
   document.getElementById("adminLoginForm").addEventListener("submit", async event => {
@@ -1448,6 +1515,99 @@
       );
     }
   });
+
+  /* UPDATE EXISTING PROMOTER TELEGRAM BOT */
+
+  document.getElementById("updatePromoterBotForm")
+    .addEventListener("submit", async event => {
+
+      event.preventDefault();
+
+      const button = document.getElementById("updatePromoterBotBtn");
+      const resultBox = document.getElementById("botUpdateResult");
+
+      const promoterId = document
+        .getElementById("updatePromoterId")
+        .value.trim();
+
+      const botToken = document
+        .getElementById("updateBotToken")
+        .value.trim();
+
+      const chatId = document
+        .getElementById("updateBotChatId")
+        .value.trim();
+
+      if (!state.adminSecret) {
+        showMessage(
+          adminMessage,
+          "Please unlock the admin panel first.",
+          "error"
+        );
+        return;
+      }
+
+      if (!promoterId || !botToken || !chatId) {
+        showMessage(
+          adminMessage,
+          "Enter the promoter ID, new bot token and chat ID.",
+          "error"
+        );
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Connecting bot...";
+
+      resultBox.style.display = "block";
+      resultBox.textContent = "Verifying the new Telegram bot...";
+
+      try {
+        const response = await fetch("/api/admin/update-promoter-bot", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-secret": state.adminSecret
+          },
+          body: JSON.stringify({
+            promoterId,
+            botToken,
+            chatId
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.ok) {
+          throw new Error(
+            data.error || "Could not update the promoter bot."
+          );
+        }
+
+        resultBox.textContent =
+          "SUCCESS: The existing promoter bot has been updated.\n\n" +
+          "Promoter ID: " + data.promoterId + "\n" +
+          "Bot username: @" + (data.botUsername || "Connected") + "\n" +
+          "Webhook: " + data.webhookUrl + "\n\n" +
+          "Your existing referral link remains unchanged.";
+
+        showMessage(
+          adminMessage,
+          "New Star Link bot connected successfully.",
+          "success"
+        );
+
+      } catch (error) {
+        resultBox.textContent = "UPDATE FAILED: " + error.message;
+
+        showMessage(adminMessage, error.message, "error");
+
+      } finally {
+        document.getElementById("updateBotToken").value = "";
+        button.disabled = false;
+        button.textContent = "Connect Star Link Bot";
+      }
+    });
 </script>
 
 </body>
