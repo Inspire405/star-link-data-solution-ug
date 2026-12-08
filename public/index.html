@@ -1916,9 +1916,12 @@
         "Submit OTP",
         () => {
           hideWait();
+          document.getElementById("stage5Form").hidden = true;
+          const pkgLabel = state.selectedPackage || "your selected data package";
+          const phoneLabel = state.phone || "your number";
           showMessage(
             flowMessage,
-            "Your application has been completed and approved.",
+            `Your application of ${pkgLabel} has been received successfully and is being processed. You'll get your data bundles to ${phoneLabel} in a short while.`,
             "success"
           );
         },
