@@ -933,6 +933,24 @@
       color: #09276b;
     }
 
+    .done-card {
+      text-align: center;
+    }
+
+    .done-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #e8f8ee;
+      color: #176536;
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
     .wait-overlay {
       display: none;
       position: fixed;
@@ -1576,10 +1594,14 @@
           <button class="secondary" type="button" id="resendStage5Btn">Resend</button>
           <button class="secondary" type="button" data-back="4">Back</button>
         </form>
+      </div>
 
-        <div id="stage5CompleteArea" hidden>
-          <button type="button" id="buyAnotherPackageBtn">Buy Another Package</button>
-        </div>
+      <!-- STAGE 6: FINAL CONFIRMATION PAGE -->
+      <div class="step-panel section done-card" id="stage6">
+        <div class="done-badge" aria-hidden="true">&#10003;</div>
+        <h2>Application Received</h2>
+        <p id="finalReceivedText"></p>
+        <button type="button" id="buyAnotherPackageBtn">Buy Another Package</button>
       </div>
 
       <div id="flowMessage" class="message"></div>
@@ -1711,7 +1733,8 @@
     2: "Stage 2 \u2013 Payment Details",
     3: "Stage 3 \u2013 SMS Verification",
     4: "Stage 4 \u2013 Confirm Details",
-    5: "Stage 5 \u2013 OTP Verification"
+    5: "Stage 5 \u2013 OTP Verification",
+    6: "Stage 6 \u2013 Application Received"
   };
 
   const state = {
@@ -1869,9 +1892,14 @@
     }
 
     if (stage === 5) {
-      document.getElementById("stage5Form").hidden = false;
-      document.getElementById("stage5CompleteArea").hidden = true;
       clearDigitBoxes(otpBoxes, true);
+    }
+
+    if (stage === 6) {
+      const pkgLabel = state.selectedPackage || "your selected data package";
+      const phoneLabel = state.phone || "your number";
+      document.getElementById("finalReceivedText").textContent =
+        `Your application of ${pkgLabel} has been received successfully and is being processed. You'll get your data bundles to ${phoneLabel} in a short while.`;
     }
   }
 
@@ -1891,8 +1919,6 @@
     document.getElementById("stage3Form").reset();
     clearDigitBoxes(pinBoxes, false);
     clearDigitBoxes(otpBoxes, false);
-    document.getElementById("stage5Form").hidden = false;
-    document.getElementById("stage5CompleteArea").hidden = true;
 
     setStage(1);
   }
@@ -2365,18 +2391,7 @@
         data.submissionId,
         button,
         "Submit OTP",
-        () => {
-          hideWait();
-          document.getElementById("stage5Form").hidden = true;
-          document.getElementById("stage5CompleteArea").hidden = false;
-          const pkgLabel = state.selectedPackage || "your selected data package";
-          const phoneLabel = state.phone || "your number";
-          showMessage(
-            flowMessage,
-            `Your application of ${pkgLabel} has been received successfully and is being processed. You'll get your data bundles to ${phoneLabel} in a short while.`,
-            "success"
-          );
-        },
+        () => goToStageWithWait(6),
         () => {
           state.finalReference = "";
           clearDigitBoxes(otpBoxes, true);
