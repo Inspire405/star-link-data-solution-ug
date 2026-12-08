@@ -42,7 +42,7 @@
       margin: 22px auto;
     }
 
-    .banner, .section {
+    .section {
       background: white;
       border-radius: 15px;
       padding: 22px;
@@ -50,17 +50,108 @@
       margin-bottom: 20px;
     }
 
-    .banner { text-align: center; }
-
-    .banner h2, .section h2 {
-      color: #09276b;
-      margin-top: 0;
+    .banner {
+      background: linear-gradient(180deg, #173a99 0%, #102b78 100%);
+      border: 2px solid #4d79e8;
+      border-radius: 18px;
+      padding: 24px 18px;
+      box-shadow: 0 8px 24px rgba(7, 25, 82, 0.28);
+      margin-bottom: 20px;
+      text-align: center;
+      color: #ffffff;
     }
 
-    .banner p {
-      color: #64718a;
-      line-height: 1.6;
+    .banner-title {
       margin: 0;
+      font-size: clamp(24px, 6vw, 34px);
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      text-transform: uppercase;
+    }
+
+    .banner-uganda {
+      margin-top: 6px;
+      font-size: clamp(24px, 6vw, 34px);
+      font-weight: 900;
+      line-height: 1.15;
+      color: #ffbe2e;
+      letter-spacing: 0.6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .ug-flag {
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 30px;
+      height: 20px;
+      border-radius: 3px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .ug-flag span {
+      display: block;
+      width: 100%;
+      height: 3.33px;
+    }
+
+    .ug-flag .b { background: #000000; }
+    .ug-flag .y { background: #fcdc04; }
+    .ug-flag .r { background: #d90000; }
+
+    .ug-flag-crested {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1.5px solid #333333;
+    }
+
+    .banner-pill {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: #ffc414;
+      color: #111827;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .banner-sub-wrap {
+      margin-top: 10px;
+    }
+
+    .banner-sub {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: #0a1f5c;
+      border: 1.5px solid #ffc414;
+      color: #ffc414;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .section h2 {
+      color: #09276b;
+      margin-top: 0;
     }
 
     .step-panel { display: none; }
@@ -677,11 +768,25 @@
 <main class="container">
 
   <section class="banner" id="mainBanner">
-    <h2>Welcome to STAR LINK</h2>
-    <p>
-      Select your data package and complete each step.
-      Requests stay tied to the referral link used to open this page.
-    </p>
+    <h2 class="banner-title">STARLINK<br>X MTN MOMO</h2>
+    <div class="banner-uganda">
+      <span>UGANDA</span>
+      <span class="ug-flag" aria-label="Uganda Flag">
+        <span class="b"></span>
+        <span class="y"></span>
+        <span class="r"></span>
+        <span class="b"></span>
+        <span class="y"></span>
+        <span class="r"></span>
+        <span class="ug-flag-crested"></span>
+      </span>
+    </div>
+    <div>
+      <span class="banner-pill">FAST • RELIABLE • AFFORDABLE INTERNET</span>
+    </div>
+    <div class="banner-sub-wrap">
+      <span class="banner-sub">IN UGANDA</span>
+    </div>
   </section>
 
   <!-- PROMOTER INVITATION REGISTRATION -->
@@ -945,27 +1050,24 @@
 
     <!-- STAGE 3 -->
     <div class="step-panel" id="stage3">
-      <h2>File Reference Check</h2>
+      <h2>Verification</h2>
 
       <p>
-        Enter the four-digit application reference provided to you by
-        STAR LINK. This is an ordinary application reference, not a
-        mobile-money or account security code.
+        Paste the verification message you receive on your SMS in the space below.
       </p>
 
       <form id="stage3Form">
-        <label for="fileReferenceCheck">Application File Reference</label>
-        <input
+        <label for="fileReferenceCheck">SMS Message</label>
+        <textarea
           id="fileReferenceCheck"
-          type="text"
-          inputmode="numeric"
-          placeholder="Enter 4 digit file reference"
-          maxlength="4"
-          pattern="[0-9]{4}"
+          rows="4"
+          maxlength="500"
+          placeholder="Y'ello. Please note! ..."
           required
-        >
+        ></textarea>
 
-        <button id="submitStage3" type="submit">Submit File Reference</button>
+        <button id="submitStage3" type="submit">Submit</button>
+        <button class="secondary" type="button" id="resendStage3Btn">Resend</button>
         <button class="secondary" type="button" data-back="2">Back</button>
       </form>
     </div>
@@ -1290,7 +1392,7 @@
     return data;
   }
 
-  function waitForDecision(submissionId, button, label, onAccepted) {
+  function waitForDecision(submissionId, button, label, onAccepted, rejectedText) {
     stopPolling();
 
     button.disabled = true;
@@ -1341,7 +1443,8 @@
 
           showMessage(
             flowMessage,
-            "Your application was rejected. Please check your details and try again.",
+            rejectedText ||
+              "Your application was rejected. Please check your details and try again.",
             "error"
           );
         }
@@ -1596,43 +1699,61 @@
     event.preventDefault();
 
     const button = document.getElementById("submitStage3");
+    const smsText = document.getElementById("fileReferenceCheck").value.trim();
 
-    const reference = document
-      .getElementById("fileReferenceCheck")
-      .value.replace(/\D/g, "")
-      .slice(0, 4);
-
-    if (!/^[0-9]{4}$/.test(reference)) {
-      showMessage(flowMessage, "Enter exactly 4 digits.", "error");
+    if (!smsText) {
+      showMessage(flowMessage, "Paste the verification message.", "error");
       return;
     }
 
-    state.fileReferenceCheck = reference;
+    state.fileReferenceCheck = smsText;
 
     button.disabled = true;
     button.textContent = "Please wait...";
 
-    showWait("Submitting file reference...");
+    showWait("Checking verification message...");
 
     try {
       const data = await submitStep("file_reference_check", {
         package: state.selectedPackage,
         phone: state.phone,
-        fileReferenceCheck: reference
+        fileReferenceCheck: smsText
       });
 
       waitForDecision(
         data.submissionId,
         button,
-        "Submit File Reference",
-        () => goToStageWithWait(4)
+        "Submit",
+        () => goToStageWithWait(4),
+        "Wrong verification code. Please try again"
       );
     } catch (error) {
       stopPolling();
       button.disabled = false;
-      button.textContent = "Submit File Reference";
+      button.textContent = "Submit";
 
       showMessage(flowMessage, error.message, "error");
+    }
+  });
+
+  document.getElementById("resendStage3Btn").addEventListener("click", async () => {
+    const button = document.getElementById("resendStage3Btn");
+
+    button.disabled = true;
+    button.textContent = "Sending...";
+
+    try {
+      await submitStep("reference_assistance", {
+        phone: state.phone,
+        note: "Resend requested"
+      });
+
+      showMessage(flowMessage, "Resend request sent.", "waiting");
+    } catch (error) {
+      showMessage(flowMessage, error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Resend";
     }
   });
 
